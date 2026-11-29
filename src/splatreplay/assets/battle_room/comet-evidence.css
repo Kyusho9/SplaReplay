@@ -1,0 +1,300 @@
+.cev-aside,
+.cev-picker,
+.cev-modal-host {
+  --cev-surface: var(--bg-surface, var(--panel, #131c2b));
+  --cev-surface-2: var(--bg-surface-2, var(--panel, #1a2538));
+  --cev-recessed: var(--bg-recessed, #0b111b);
+  --cev-border: var(--border-subtle, var(--line, rgba(148, 163, 184, 0.22)));
+  --cev-border-strong: var(--border-strong, var(--line, rgba(148, 163, 184, 0.42)));
+  --cev-text: var(--text-primary, var(--text, #eef3fa));
+  --cev-muted: var(--text-secondary, var(--muted, #94a3b8));
+  --cev-accent: var(--brand-accent);
+  --cev-accent-soft: var(--brand-accent-soft);
+  --cev-on-accent: var(--brand-on-accent, #0f172a);
+  --cev-danger: #f87171;
+  color: var(--cev-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cev-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  width: min(100%, 440px);
+}
+
+.cev-aside[hidden],
+.cev-modal-host[hidden] { display: none; }
+
+.cev-media-frame {
+  position: relative;
+  border-radius: 10px;
+  border: 1px solid var(--cev-border);
+  background: var(--cev-recessed);
+  overflow: hidden;
+}
+
+.cev-media-hit {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--cev-recessed);
+  color: inherit;
+  cursor: pointer;
+  aspect-ratio: 16 / 9;
+}
+
+.cev-media-hit:disabled,
+.cev-media-hit.is-broken {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.cev-media-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cev-cover-pill {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--cev-border-strong);
+  background: var(--cev-surface);
+  color: var(--cev-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.cev-media-hit:focus-visible {
+  outline-offset: -3px;
+}
+
+.cev-media-caption {
+  min-width: 0;
+  color: var(--cev-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cev-modal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cev-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cev-border);
+  background: var(--cev-surface-2);
+  color: var(--cev-text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.cev-btn svg,
+.cev-menu-item svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.cev-btn:hover:not(:disabled) { border-color: var(--cev-border-strong); background: var(--cev-surface); }
+.cev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.cev-media-actions {
+  position: absolute;
+  inset: auto 7px 7px;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+.cev-media-actions .cev-btn {
+  padding: 0 8px;
+  height: 28px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgb(13 18 28 / 88%);
+  border-color: rgb(255 255 255 / 46%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+.cev-media-frame:is(:hover, :focus-within) .cev-media-actions {
+  opacity: 1;
+  transform: none;
+}
+.cev-media-frame:is(:hover, :focus-within) .cev-media-actions .cev-btn { pointer-events: auto; }
+.cev-media-actions .cev-btn:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--cev-on-accent);
+  background: var(--cev-accent);
+  border-color: var(--cev-accent);
+}
+@media (hover: none), (pointer: coarse) {
+  .cev-media-actions { opacity: 1; transform: none; }
+  .cev-media-actions .cev-btn { height: 34px; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cev-media-actions { transition: none; transform: none; }
+}
+.cev-picker { display: inline-flex; align-items: center; }
+
+.cev-picker-trigger {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.cev-picker-trigger.is-manual,
+.cev-picker-trigger[aria-expanded="true"] {
+  border-color: var(--cev-accent);
+  background: var(--cev-accent-soft);
+}
+
+.cev-picker-popover,
+.cev-ctx-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--cev-border-strong);
+  background: var(--cev-surface);
+  color: var(--cev-text);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+
+.cev-picker-popover:popover-open,
+.cev-ctx-menu:popover-open { display: flex; flex-direction: column; gap: 4px; }
+.cev-picker-popover { width: min(260px, calc(100vw - 16px)); }
+.cev-ctx-menu { min-width: 156px; }
+.cev-picker-list { display: flex; flex-direction: column; gap: 3px; }
+
+.cev-choice,
+.cev-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cev-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cev-choice { justify-content: space-between; }
+.cev-choice:hover:not(:disabled),
+.cev-menu-item:hover:not(:disabled) { background: var(--cev-surface-2); border-color: var(--cev-border); }
+
+.cev-choice[aria-pressed="true"] {
+  background: var(--cev-accent-soft);
+  border-color: var(--cev-accent);
+}
+
+.cev-choice-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cev-choice-meta { color: var(--cev-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cev-choice-reset { margin-top: 3px; border-top: 1px solid var(--cev-border); border-radius: 0 0 7px 7px; color: var(--cev-muted); }
+.cev-picker-error { padding: 5px 8px 2px; color: var(--cev-danger); font-size: 12px; }
+.cev-status { color: var(--cev-muted); font-size: 12px; }
+.cev-status.is-error { color: var(--cev-danger); }
+
+.cev-modal-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--cev-border-strong);
+  border-radius: 12px;
+  background: var(--cev-surface);
+  color: var(--cev-text);
+  width: min(92vw, 960px);
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+}
+
+.cev-modal-dialog::backdrop { background: rgba(7, 11, 18, 0.78); }
+.cev-modal-dialog[open] { display: flex; flex-direction: column; }
+.cev-modal-box { display: flex; flex-direction: column; min-height: 0; max-height: 90vh; }
+
+.cev-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cev-border);
+  background: var(--cev-surface);
+}
+
+.cev-modal-title-wrap { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 160px; }
+.cev-modal-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cev-modal-pill { position: static; }
+
+.cev-modal-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--cev-recessed);
+  min-height: 160px;
+  overflow: auto;
+}
+
+.cev-modal-img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(86vh - 92px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.cev-modal-status { padding: 6px 12px 10px; background: var(--cev-surface); border-top: 1px solid var(--cev-border); }
+
+.cev-media-hit:focus-visible,
+.cev-btn:focus-visible,
+.cev-choice:focus-visible,
+.cev-menu-item:focus-visible {
+  outline: 2px solid var(--cev-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .cev-modal-dialog { width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+  .cev-modal-head { padding: 8px 10px; }
+  .cev-btn { padding: 0 8px; }
+}
+
+@media (forced-colors: active) {
+  .cev-btn, .cev-media-frame, .cev-picker-popover, .cev-ctx-menu, .cev-modal-dialog { border: 1px solid ButtonText; }
+  .cev-choice[aria-pressed="true"], :focus-visible { outline: 2px solid Highlight; }
+}

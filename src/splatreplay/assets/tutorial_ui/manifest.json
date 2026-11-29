@@ -1,0 +1,383 @@
+{
+  "version": 2,
+  "provenance": {
+    "obs": "OBS 原界面教学素材；已裁去账号区与私人目录，设备型号与配置标识替换为通用示例。",
+    "assistant": "当前真实 Qt 控件按 3× 分辨率离屏渲染，使用隔离教学数据；不表示本机已连接或检查通过。",
+    "animation": "每个配置流程为连续镜头；同窗口平移缩放，跨窗口溶解，非关键区域柔和压暗。"
+  },
+  "tutorials": [
+    {
+      "title": "连接 OBS",
+      "caption": "在 OBS 开启连接，再把连接信息填入回放助手。",
+      "actions": [
+        {
+          "kind": "server",
+          "heading": "OBS · 开启连接",
+          "instruction": "OBS「工具 → WebSocket 服务器设置」中开启服务器。",
+          "image": "obs-websocket-settings.png",
+          "focus": [
+            620,
+            125,
+            620,
+            240
+          ],
+          "target": [
+            696,
+            175,
+            335,
+            32
+          ],
+          "click": false,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "obs-websocket"
+        },
+        {
+          "kind": "server_auth",
+          "heading": "OBS · 连接信息",
+          "instruction": "保留身份认证；端口与密码用于下一步连接回放助手。",
+          "image": "obs-websocket-settings.png",
+          "focus": [
+            440,
+            450,
+            650,
+            300
+          ],
+          "target": [
+            480,
+            486,
+            580,
+            230
+          ],
+          "click": false,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "obs-websocket"
+        },
+        {
+          "kind": "credentials",
+          "heading": "回放助手 · 连接 OBS",
+          "instruction": "在回放助手填入 OBS 的端口与密码。",
+          "image": "app-00-connection-empty.png",
+          "focus": [
+            15,
+            268,
+            990,
+            390
+          ],
+          "target": [
+            90,
+            381,
+            840,
+            165
+          ],
+          "click": false,
+          "surface": "SplaReplay",
+          "pixel_ratio": 3,
+          "variants": [
+            {
+              "at": 0.42,
+              "image": "app-01-password-partial.png"
+            },
+            {
+              "at": 0.66,
+              "image": "app-02-password-complete.png"
+            }
+          ],
+          "cursor": [
+            561,
+            512
+          ],
+          "stage": "replay-connection"
+        },
+        {
+          "kind": "connect",
+          "heading": "回放助手 · 读取游戏源",
+          "instruction": "检测连接后，回放助手会读取 OBS 中的场景和游戏源。",
+          "image": "app-02-password-complete.png",
+          "focus": [
+            720,
+            524,
+            960,
+            330
+          ],
+          "target": [
+            870,
+            648,
+            660,
+            81
+          ],
+          "click": true,
+          "surface": "SplaReplay",
+          "pixel_ratio": 3,
+          "variants": [
+            {
+              "at": 0.58,
+              "image": "app-03-discover-button.png"
+            }
+          ],
+          "stage": "replay-connection"
+        }
+      ]
+    },
+    {
+      "title": "接入游戏画面",
+      "caption": "已有游戏画面时，直接在回放助手选择，无须重复创建。",
+      "actions": [
+        {
+          "kind": "capture_type",
+          "heading": "OBS · 接入采集卡",
+          "instruction": "还没有游戏源时，在 OBS 添加视频采集设备。已有画面可跳到最后一步。",
+          "image": "obs-capture-type.png",
+          "focus": [
+            0,
+            70,
+            650,
+            350
+          ],
+          "target": [
+            25,
+            145,
+            365,
+            62
+          ],
+          "click": false,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "obs-add-source"
+        },
+        {
+          "kind": "capture",
+          "heading": "OBS · 接入采集卡",
+          "instruction": "为采集卡创建来源；此版本入口为「采集卡设备 → 创建新源」。",
+          "image": "obs-capture-type.png",
+          "focus": [
+            920,
+            80,
+            690,
+            300
+          ],
+          "target": [
+            1170,
+            208,
+            160,
+            50
+          ],
+          "click": true,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "obs-add-source"
+        },
+        {
+          "kind": "capture_device",
+          "heading": "OBS · 确认游戏输入",
+          "instruction": "选择自己的采集卡；设备名称是示例，主机开机后应出现游戏画面。",
+          "image": "obs-capture-60fps.png",
+          "focus": [
+            65,
+            600,
+            700,
+            220
+          ],
+          "target": [
+            185,
+            613,
+            550,
+            70
+          ],
+          "click": false,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "capture_device"
+        },
+        {
+          "kind": "source",
+          "heading": "回放助手 · 关联 OBS 画面",
+          "instruction": "选择对应的原始游戏源和实时场景；OBS 中新增或改名的项目会自动同步。",
+          "image": "app-10-source-selection.png",
+          "focus": [
+            0,
+            129,
+            990,
+            390
+          ],
+          "target": [
+            60,
+            243,
+            843,
+            162
+          ],
+          "click": true,
+          "surface": "SplaReplay",
+          "pixel_ratio": 3,
+          "cursor": [
+            603,
+            279
+          ],
+          "stage": "source"
+        }
+      ]
+    },
+    {
+      "title": "自动准备回放",
+      "caption": "由回放助手建立回放场景、媒体源和配置脚本。",
+      "actions": [
+        {
+          "kind": "idle",
+          "heading": "OBS · 停止输出后准备",
+          "instruction": "自动准备需要 OBS 空闲：先停止直播、录制与回放缓冲。",
+          "image": "obs-obs-start.png",
+          "focus": [
+            1310,
+            625,
+            370,
+            340
+          ],
+          "target": [
+            1340,
+            691,
+            340,
+            238
+          ],
+          "click": false,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "idle"
+        },
+        {
+          "kind": "prepare",
+          "heading": "回放助手 · 自动配置 OBS",
+          "instruction": "自动准备会建立回放场景和媒体源；如提示重开 OBS，重开后继续检查。",
+          "image": "app-20-prepare-before.png",
+          "focus": [
+            720,
+            508,
+            960,
+            330
+          ],
+          "target": [
+            870,
+            633,
+            660,
+            81
+          ],
+          "click": true,
+          "surface": "SplaReplay",
+          "pixel_ratio": 3,
+          "variants": [
+            {
+              "at": 0.58,
+              "image": "app-21-prepare-button.png"
+            }
+          ],
+          "stage": "prepare"
+        }
+      ]
+    },
+    {
+      "title": "加载脚本并检查",
+      "caption": "首次加载生成的脚本；已有匹配脚本时无需重复添加。",
+      "actions": [
+        {
+          "kind": "script",
+          "heading": "回放助手 · 找到生成的脚本",
+          "instruction": "打开脚本所在文件夹，下一步将这个 .lua 文件添加到 OBS。",
+          "image": "app-30-guard-path.png",
+          "focus": [
+            147,
+            308,
+            960,
+            330
+          ],
+          "target": [
+            297,
+            432,
+            660,
+            81
+          ],
+          "click": true,
+          "surface": "SplaReplay",
+          "pixel_ratio": 3,
+          "stage": "script"
+        },
+        {
+          "kind": "load_script",
+          "heading": "OBS · 加载回退脚本",
+          "instruction": "在 OBS「工具 → 脚本」点击 ＋，选择回放助手生成的脚本。",
+          "image": "obs-scripts-window.png",
+          "focus": [
+            10,
+            825,
+            650,
+            280
+          ],
+          "target": [
+            40,
+            1019,
+            108,
+            72
+          ],
+          "click": true,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "load_script"
+        },
+        {
+          "kind": "script_file",
+          "heading": "OBS · 加载回退脚本",
+          "instruction": "加载生成的 .lua 文件；它会在连接异常时恢复游戏画面与声音。",
+          "image": "obs-script-file-selected.png",
+          "focus": [
+            455,
+            425,
+            480,
+            330
+          ],
+          "target": [
+            737,
+            683,
+            158,
+            49
+          ],
+          "click": true,
+          "surface": "OBS",
+          "pixel_ratio": 2,
+          "stage": "script_file"
+        },
+        {
+          "kind": "verify",
+          "heading": "回放助手 · 实际检查",
+          "instruction": "确认游戏画面和声音正常后，在回放助手重新检查。",
+          "image": "app-31-manual-confirmations.png",
+          "focus": [
+            675,
+            916,
+            1050,
+            390
+          ],
+          "target": [
+            750,
+            1071,
+            900,
+            81
+          ],
+          "click": true,
+          "surface": "SplaReplay",
+          "pixel_ratio": 3,
+          "variants": [
+            {
+              "at": 0.58,
+              "image": "app-32-check-button.png"
+            }
+          ],
+          "stage": "verify"
+        }
+      ]
+    },
+    {
+      "title": "完成配置",
+      "caption": "准备完成后即可使用。",
+      "actions": []
+    }
+  ]
+}

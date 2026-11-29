@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SplaReplay · Original Ink</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+#ink{position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+#ink.running{display:block;animation:safety var(--budget,2600ms) step-end forwards}
+@keyframes safety{0%{visibility:visible}100%{visibility:hidden}}
+</style>
+<canvas id="ink" width="1280" height="720" aria-hidden="true"></canvas>
+<script>
+(() => {
+  "use strict";
+  const ink=document.getElementById("ink"), ctx=ink.getContext("2d",{alpha:true});
+  const labels={intro:["INK IT\nAGAIN!","本局精选",186,1000],next:["ONE\nMORE!","本局精选",186,900],
+    return:["GAME\nON!","返回游戏",186,400],waiting:["PICK A\nREPLAY","选片中",172,0]};
+  const kickers={intro:"REPLAY MODE",next:"NEXT CLIP",return:"BACK TO BATTLE",waiting:"REPLAY SELECT"};
+  const originalPalette=Object.freeze({ink:"#7737fb",accent:"#d8ff35",cream:"#fffceb",shadow:"#16111f"});
+  let palette=originalPalette;
+  let token=null, kind=null, stage="idle", began=0, revealAt=0, generation=0, timer=null;
+  let lastContact=performance.now(), busy=false, retired=new Set(), audioContext=null, audioNodes=[];
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const random=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+
+  function drop(x,y,color,shift,progress,departure,size=0){
+    const w=512,k=.5522847498,tl=[.42*w,.56*w],tr=[.58*w,.40*w],br=[.66*w,.60*w],bl=[.34*w,.44*w];
+    const ease=progress**2.2;ctx.save();
+    if(size){ctx.translate(x,y);ctx.scale(size,size);}
+    else if(departure){ctx.translate(x*1280+256+(1-progress)*2304,y*720+256-(1-progress)*409.6);ctx.scale(4,4);}
+    else{ctx.translate(x*1280+256-shift*512*(1-ease),y*720+256+128*(1-ease));ctx.scale(4*ease,4*ease);}
+    ctx.translate(-256,-256);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(tl[0],0);ctx.lineTo(w-tr[0],0);
+    ctx.bezierCurveTo(w-tr[0]+tr[0]*k,0,w,tr[1]*(1-k),w,tr[1]);ctx.lineTo(w,w-br[1]);
+    ctx.bezierCurveTo(w,w-br[1]+br[1]*k,w-br[0]*(1-k),w,w-br[0],w);ctx.lineTo(bl[0],w);
+    ctx.bezierCurveTo(bl[0]*(1-k),w,0,w-bl[1]*(1-k),0,w-bl[1]);ctx.lineTo(0,tl[1]);
+    ctx.bezierCurveTo(0,tl[1]*(1-k),tl[0]*(1-k),0,tl[0],0);ctx.closePath();ctx.fill();ctx.restore();
+  }
+  function spaced(text,x,y,spacing){
+    const width=ctx.measureText(text).width+(text.length-1)*spacing;let left=x-width/2;
+    for(const letter of text){ctx.fillText(letter,left,y);left+=ctx.measureText(letter).width+spacing;}
+  }
+  function artwork(progress,now,departure=false){
+    ctx.clearRect(0,0,1280,720);if(progress<=0)return;
+    const {ink:purple,accent:lime,cream,shadow}=palette,phase=(now-began)/4000*Math.PI*2;
+    if(progress>=1){ctx.fillStyle=purple;ctx.fillRect(0,0,1280,720);
+      if(kind==="waiting"){
+        for(const [x,y,size,offset] of [[196,489,.065,0],[223,523,.031,.8],[1081,173,.073,2.1],[1116,209,.033,3.2]]){
+          ctx.save();ctx.translate(x+Math.sin(phase+offset)*4,y+Math.cos(phase+offset)*6);
+          ctx.rotate(Math.sin(phase+offset)*7*Math.PI/180);drop(0,0,lime,0,1,false,size);ctx.restore();}
+        ctx.fillStyle=cream;for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(620+i*20,660+Math.sin(phase+i*.75)*3,3,0,Math.PI*2);ctx.fill();}
+      }}
+    else for(const [x,y,color,shift] of [[-.18,-.26,purple,0],[.14,.04,lime,.04],[.60,.38,purple,.08],
+      [0,.59,purple,.05],[.70,-.30,lime,.10],[.33,-.11,purple,0],[.46,.57,purple,.02],
+      [-.20,.30,lime,.02],[.24,.10,purple,0]])drop(x,y,color,shift,progress,departure);
+    if(progress>0){const text=labels[kind],out=departure?1-progress:0,incoming=departure?0:1-progress;ctx.save();
+      ctx.globalAlpha=Math.max(0,1-out*1.8);ctx.translate(640+out*1088,352+incoming*18+(kind==="waiting"?Math.sin(phase)*3:0));
+      ctx.rotate((-5+out*12-incoming*4)*Math.PI/180);ctx.scale(1-incoming*.04,1-incoming*.04);ctx.textAlign="left";ctx.textBaseline="middle";
+      ctx.font=`italic 950 ${text[2]}px "Helvetica Neue",Arial,sans-serif`;
+      for(const [index,line] of text[0].split("\n").entries()){
+        ctx.fillStyle=shadow;spaced(line,8,-65+index*152+10,-text[2]*.07);
+        ctx.fillStyle=cream;spaced(line,0,-65+index*152,-text[2]*.07);}
+      ctx.fillStyle=cream;ctx.font='bold 25px "Helvetica Neue",Arial,sans-serif';spaced(kickers[kind],0,-164,4.5);
+      ctx.translate(kind==="waiting"?Math.sin(phase)*3:0,204);
+      ctx.rotate((10+(kind==="waiting"?Math.sin(phase)*1.6:0))*Math.PI/180);
+      ctx.font='bold 29px "PingFang SC","Microsoft YaHei",sans-serif';const tagWidth=Math.max(228,ctx.measureText(text[1]).width+40);
+      ctx.fillStyle="#211828";ctx.fillRect(-tagWidth/2+6,-17,tagWidth,50);
+      ctx.fillStyle=lime;ctx.fillRect(-tagWidth/2,-25,tagWidth,50);ctx.fillStyle="#211828";ctx.textAlign="center";ctx.fillText(text[1],0,0);ctx.restore();}
+    if(progress<1){ctx.save();ctx.globalCompositeOperation="destination-in";
+      ctx.globalAlpha=progress*progress*(3-2*progress);ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);ctx.restore();}
+  }
+  function render(now){
+    if(token){const departing=stage==="reveal";
+      const progress=departing?Math.max(0,1-(now-revealAt)/220):stage==="cover"?Math.min(1,(now-began)/200):stage==="waiting"?Math.min(1,(now-began)/300):1;
+      artwork(progress,now,departing);}
+    requestAnimationFrame(render);
+  }
+  function clear(retire=true){
+    if(retire&&token){retired.add(token);if(retired.size>32)retired.delete(retired.values().next().value);}
+    generation++;token=null;kind=null;stage="idle";clearTimeout(timer);timer=null;
+    ink.className="";ink.style.display="none";ink.style.visibility="hidden";ctx.clearRect(0,0,1280,720);
+    for(const node of audioNodes){try{node.stop();node.disconnect();}catch(_){}}audioNodes=[];
+  }
+  function connectAudio(buffer,volume){
+    const node=audioContext.createBufferSource(),gain=audioContext.createGain();
+    gain.gain.value=Math.max(0,Math.min(1,Number.isFinite(volume)?volume:0));
+    node.buffer=buffer;node.connect(gain);gain.connect(audioContext.destination);
+    audioNodes.push(node);node.onended=()=>{node.disconnect();gain.disconnect();audioNodes=audioNodes.filter(n=>n!==node);};
+    node.start(audioContext.currentTime+.40);
+  }
+  function splashSound(volume=1){
+    try{audioContext=audioContext||new AudioContext();void audioContext.resume();
+      const rate=audioContext.sampleRate,n=Math.round(rate*.30),buffer=audioContext.createBuffer(2,n,rate),rand=random(7303);
+      for(let channel=0;channel<2;channel++){const samples=buffer.getChannelData(channel);let low=0;
+        for(let i=0;i<n;i++){const t=i/rate,noise=rand()*2-1;low=low*.83+noise*.17;
+          const env=(1-Math.exp(-t*180))*Math.exp(-t*19)*(1-t/.30)**2;
+          let v=(.65*low+.09*(noise-low)+.2*Math.sin(2*Math.PI*(180*t-140*t*t)))*env;
+          for(const [delay,tone] of [[.035,870],[.073,650],[.112,1180],[.166,790]])if(t>=delay){const u=t-delay;v+=.09*Math.sin(2*Math.PI*(tone*u-500*u*u))*Math.exp(-u*75);}
+          samples[i]=Math.max(-.55,Math.min(.55,v*2.1));}}
+      connectAudio(buffer,volume);
+    }catch(_){} // OBS routes this WebAudio output into its normal source mixer.
+  }
+  async function ack(value,phase){
+    if(value!==token)return;
+    try{const r=await fetch("ack",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:value,phase})});
+      if(!r.ok&&value===token)clear();}catch(_){clear();}
+  }
+  async function start(state){
+    clear();token=state.token;kind=state.kind;stage=state.phase==="waiting"?"waiting":"cover";began=performance.now();
+    // Freeze one validated palette for the entire cover/hold/reveal token.
+    palette=state.palette&&["ink","accent","cream","shadow"].every(key=>/^#[0-9a-f]{6}$/i.test(state.palette[key]))
+      ?Object.freeze({...state.palette}):originalPalette;
+    if((kind==="intro"||kind==="next")&&typeof state.caption==="string"&&state.caption.length<=30)labels[kind][1]=state.caption;
+    const local=token,run=generation,waiting=stage==="waiting",budget=Math.min(waiting?600000:2600,state.remaining_ms);
+    if(!labels[kind]||budget<=0){clear();return;}
+    ink.style.setProperty("--budget",`${budget}ms`);ink.style.display="block";ink.style.visibility="visible";
+    void ink.offsetWidth;ink.className="running";
+    timer=setTimeout(()=>{if(token===local)clear();},budget);
+    if(state.sound)splashSound(waiting?state.sound_volume:1);
+    if(waiting)await delay(350);
+    if(!waiting)await delay(200+labels[kind][3]);
+    await paint();if(generation!==run||token!==local)return;
+    const rect=ink.getBoundingClientRect();
+    if(getComputedStyle(ink).visibility!=="visible"||rect.left>0||rect.top>0||rect.right<innerWidth||rect.bottom<innerHeight){clear();return;}
+    await ack(local,waiting?"waiting":"covered");
+  }
+  async function reveal(){
+    if(!token||stage==="reveal"||stage==="waiting")return;
+    stage="reveal";revealAt=performance.now();const local=token,run=generation;
+    await delay(240);if(generation!==run||token!==local)return;
+    ink.style.display="none";ink.style.visibility="hidden";await paint();
+    if(generation!==run||token!==local)return;await ack(local,"finished");if(token===local)clear();
+  }
+  async function poll(){
+    if(busy)return;busy=true;const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),500);
+    try{const response=await fetch("state",{cache:"no-store",signal:abort.signal});if(!response.ok)throw Error("offline");
+      const state=await response.json();lastContact=performance.now();
+      if(!state.token||state.phase==="idle"){if(token)clear();}
+      else if(retired.has(state.token)){}
+      else if(state.token!==token){void start(state);}
+      else if(state.phase==="reveal"){void reveal();}
+    }catch(_){if(performance.now()-lastContact>600)clear();}finally{clearTimeout(timeout);busy=false;}
+  }
+  clear(false);requestAnimationFrame(render);setInterval(poll,40);
+  setInterval(()=>{if(token&&performance.now()-lastContact>700)clear();},100);
+  addEventListener("pagehide",()=>clear());void poll();
+})();
+</script>
+</html>

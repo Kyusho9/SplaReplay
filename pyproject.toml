@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "splatreplay"
+version = "0.1.0b1"
+description = "简体中文《斯普拉遁 3》OBS 自动赛后回放助手"
+readme = "README.md"
+license = "MIT AND LicenseRef-Third-Party-Materials"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md", "packaging/licenses/*.txt"]
+authors = [{name = "九霄不乐"}]
+classifiers = ["Operating System :: MacOS :: MacOS X", "Operating System :: Microsoft :: Windows"]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "packaging==26.3",
+  "numpy==2.2.6",
+  "opencv-python-headless==4.12.0.88",
+  "websockets==15.0.1",
+  "PySide6==6.9.3",
+  "imageio-ffmpeg==0.6.0",
+]
+
+[project.urls]
+Repository = "https://github.com/Kyusho9/SplaReplay"
+Releases = "https://github.com/Kyusho9/SplaReplay/releases"
+
+[project.scripts]
+splatreplay = "splatreplay.cli:main"
+
+[dependency-groups]
+dev = ["pytest==8.4.2", "ruff==0.14.3", "lupa==2.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.hatch.build]
+artifacts = ["src/splatreplay/assets/native_ink/**/*.mov", "!**/waiting-music-v2.mov"]
+exclude = ["**/waiting-loop.ogg", "**/waiting-music-v2.mov", "**/sidebar-marie.webp", "**/transition_voices/**",
+           "**/battle_player_icons.zip", "**/battle_player_templates.npz", "**/battle_hud_icons.npz",
+           "**/builtin_profile/**", "**/battle_*_glyphs.npz", "**/battle_*_label.png", "**/battle_hud_cross.png",
+           "**/battle_weapon_features.npz", "**/switch_capture/*.png", "**/tests/fixtures/**",
+           "**/scoreboard-weapon-weights.npz", "**/hud-text-weights.npz"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/splatreplay", "/obs", "/config/example.json", "/tests", "/README.md", "/LICENSE",
+           "/THIRD-PARTY-NOTICES.md", "/packaging", "/pyproject.toml", "/uv.lock"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.uv]
+cache-dir = ".uv-cache"

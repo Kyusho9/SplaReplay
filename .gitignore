@@ -1,0 +1,25 @@
+.venv/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.DS_Store
+config/local.json
+calibration/
+data/
+*.mp4
+*.mkv
+*.mov
+!src/splatreplay/assets/native_ink/*.mov
+!src/splatreplay/assets/native_ink/*/*.mov
+*.env
+
+# Local release outputs, working notes and visual QA
+dist/
+build/
+design/
+docs/PROJECT_STATUS.md
+docs/UI_REFRESH_*.txt
+**/waiting-loop.ogg
+**/waiting-music-v2.mov

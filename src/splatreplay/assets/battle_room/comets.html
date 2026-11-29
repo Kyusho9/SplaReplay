@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>对战分析室</title>
+  <script>
+    /* 首屏前同步应用宿主会话主题，避免明暗闪烁 */
+    (function () {
+      var session = window.SplaRoomSession;
+      var dark = session && typeof session.dark === 'boolean' ? session.dark : true;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      window.applyRoomAppearance = function (appearance) {
+        if (!appearance) return;
+        var style = document.documentElement.style;
+        Object.entries(appearance.css).forEach(([key, value]) => style.setProperty(key, value));
+      };
+      window.applyRoomAppearance(session && session.appearance);
+    })();
+  </script>
+  <link rel="stylesheet" href="comets.css">
+  <link rel="stylesheet" href="comet-media.css">
+  <link rel="stylesheet" href="comet-evidence.css">
+  <link rel="stylesheet" href="score-motion.css">
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- 顶部栏：真实对局概要 + 本人摘要 + 真格实时剩余计数 -->
+    <header class="topbar" aria-label="对局概要与实时计数">
+      <div class="topbar-main">
+        <div class="match-meta" id="match-meta" aria-label="对局概要">
+          <span class="match-title-fallback">对战分析室</span>
+        </div>
+
+        <div class="self-summary" id="self-summary" data-slot="self" aria-label="本人整局表现" hidden>
+          <span class="slot-dot" aria-hidden="true"></span>
+          <span class="self-name" id="self-name"></span>
+          <span class="self-weapon" id="self-weapon"></span>
+          <span class="self-kd" id="self-kd"></span>
+        </div>
+      </div>
+
+      <!-- 固定真格剩余计数板：仅区域/塔楼/鱼虎/蛤蜊显示；纯数字呈现，左侧与本人轨迹同色，右侧中性 -->
+      <div
+        class="ranked-scoreboard"
+        id="ranked-scoreboard"
+        role="region"
+        aria-label="真格实时剩余计数"
+        data-mode=""
+        data-stale="true"
+        hidden
+      >
+        <div class="score-sides">
+          <div
+            class="score-side score-side-ally"
+            id="score-side-ally"
+            role="group"
+            data-penalty-state="na"
+            aria-label="我方剩余计数"
+            title="我方剩余计数"
+          >
+            <span class="score-count" id="score-ally-count">—</span>
+            <span class="score-penalty" id="score-ally-penalty" hidden></span>
+          </div>
+          <span class="score-divider" aria-hidden="true">:</span>
+          <div
+            class="score-side score-side-enemy"
+            id="score-side-enemy"
+            role="group"
+            data-penalty-state="na"
+            aria-label="对方剩余计数"
+            title="对方剩余计数"
+          >
+            <span class="score-count" id="score-enemy-count">—</span>
+            <span class="score-penalty" id="score-enemy-penalty" hidden></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- 核心星轨舞台 -->
+      <section
+        class="stage-card"
+        id="stage-card"
+        data-view-mode="local"
+        data-playing="false"
+        data-selected-event="-1"
+        data-focus-opponent="all"
+        aria-label="对战分析室五人星轨舞台"
+      >
+        <div class="stage-head">
+          <div class="features-rail" id="features-rail" role="group" aria-label="关键交锋高光"></div>
+
+          <div class="stage-status-cluster">
+            <button type="button" id="btn-lane-palette" class="track-palette-button"
+                    aria-label="更换五条轨迹的配色" title="更换本局五条轨迹的颜色，比分与对手卡片同步更新">
+              <span class="track-palette-sample" aria-hidden="true"></span>换色
+            </button>
+            <button
+              type="button"
+              class="focus-indicator"
+              id="stage-focus-chip"
+              data-action="clear-focus"
+              aria-label="解除当前对手聚焦，恢复全部"
+              hidden
+            >
+              <span class="slot-dot" aria-hidden="true"></span>
+              <span id="stage-focus-text"></span>
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+                <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
+
+            <div class="playback-badge" id="playback-badge" aria-live="polite">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span id="playback-status-text">已暂停</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CometScene 挂载宿主：无多余局部小进度条，单条贯穿竖线游标与时刻 -->
+        <div class="stage-canvas-wrap">
+          <div
+            class="comet-stage-host"
+            id="comet-stage-host"
+            aria-label="五人星轨交锋画布"
+          ></div>
+          <div class="stage-empty" id="stage-empty" hidden></div>
+        </div>
+
+        <!-- 全局缩览与播放控制坞 -->
+        <div class="timeline-dock" aria-label="全局时间轴与播放控制">
+          <div class="overview-wrap">
+            <div class="overview-head">
+              <span class="overview-title">全局缩览</span>
+              <span class="overview-window-label" id="window-span-label">00:00 — 00:00</span>
+            </div>
+
+            <div
+              class="overview-track"
+              id="overview-track"
+              data-action="seek-overview"
+              role="slider"
+              tabindex="0"
+              aria-label="整局时间轴，可拖动定位"
+              aria-valuemin="0"
+              aria-valuemax="180"
+              aria-valuenow="0"
+              aria-valuetext="00:00.0"
+            >
+              <div class="overview-grid" id="overview-grid" aria-hidden="true"></div>
+              <div class="overview-rail" aria-hidden="true"></div>
+              <div class="overview-groups" id="overview-groups" aria-hidden="true"></div>
+              <div class="overview-window-bracket" id="overview-bracket" aria-hidden="true"></div>
+              <div class="overview-events" id="overview-events" aria-hidden="true"></div>
+              <div class="overview-playhead" id="overview-playhead" aria-hidden="true">
+                <span class="overview-playhead-cap"></span>
+              </div>
+            </div>
+          </div>
+
+          <section class="mc-toolbar transport-bar" lang="zh-CN" aria-label="事件回放控制栏">
+            <div class="mc-transport mc-area-transport" role="group" aria-label="播放传输控制">
+              <button type="button" id="btn-prev-event" data-action="prev-event" class="mc-icon-btn" aria-label="上一事件" title="上一事件（[）">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                  <path d="M6 5h2v14H6V5zm3.5 7 9.5 6.5V5.5L9.5 12z" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-play" class="mc-play-btn" data-action="toggle-play" aria-pressed="false" aria-label="播放" title="播放 / 暂停 (Space)">
+                <span class="mc-sr-only" id="btn-play-label">播放</span>
+                <svg class="mc-pause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>
+                <svg class="mc-play" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <path d="M8.5 5.6a.9.9 0 0 1 1.36-.77l9.8 6.4a.9.9 0 0 1 0 1.54l-9.8 6.4A.9.9 0 0 1 8.5 18.4V5.6z" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-next-event" data-action="next-event" class="mc-icon-btn" aria-label="下一事件" title="下一事件（]）">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                  <path d="M16 5h2v14h-2V5zm-1.5 7L5 18.5V5.5L14.5 12z" fill="currentColor"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="mc-metric mc-area-count" role="status" aria-live="polite" aria-label="事件计数">
+              <span class="mc-label">事件</span>
+              <output class="mc-count-val" id="event-counter">0 / 0</output>
+            </div>
+
+            <button type="button" id="btn-replay" data-action="replay-scope" class="mc-secondary-btn mc-area-replay" title="重演当前内容 (R)">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 8.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4.5 4.5v4.4h4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="btn-replay-label" class="mc-sr-only"></span><span aria-hidden="true">重演</span>
+            </button>
+
+            <div class="mc-volume" role="group" aria-label="分析室音量">
+              <button type="button" class="mc-icon-btn" id="analysis-mute" aria-label="开启分析室声音" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                  <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke-linejoin="round"/>
+                  <path class="volume-waves" d="M15.5 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+                  <path class="volume-muted" d="m16 9 5 6m0-6-5 6"/>
+                </svg>
+              </button>
+              <input type="range" id="analysis-volume" min="0" max="100" aria-label="分析室音量">
+            </div>
+
+            <div class="mc-segment mc-area-speed" role="group" aria-label="播放倍速">
+              <button type="button" class="mc-seg-btn" data-action="set-speed" data-speed="original" aria-pressed="false" title="按录像原速播放，空闲时段也保持 1×">原速</button>
+              <button type="button" class="mc-seg-btn" data-action="set-speed" data-speed="0.5" title="分析室以 0.5× 播放，空闲时段自动加速，小窗同步" aria-pressed="false">0.5×</button>
+              <button type="button" class="mc-seg-btn" data-action="set-speed" data-speed="1" title="分析室以 1× 播放，空闲时段自动加速，小窗同步" aria-pressed="true">1×</button>
+              <button type="button" class="mc-seg-btn" data-action="set-speed" data-speed="2" title="分析室以 2× 播放，空闲时段自动加速，小窗同步" aria-pressed="false">2×</button>
+            </div>
+            <div class="mc-segment mc-area-scope" role="group" aria-label="视图范围">
+              <button type="button" class="mc-seg-btn" id="btn-view-local" data-action="view-local" aria-pressed="true" title="局部交锋（F）">局部</button>
+              <button type="button" class="mc-seg-btn" id="btn-view-full" data-action="view-full" aria-pressed="false" title="全局战图（F）">全局</button>
+            </div>
+
+            <div class="mc-time mc-area-time" aria-label="播放时间">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+                <path d="M12 7.5V12l3 1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <time id="time-current">00:00.0</time>
+              <span class="mc-sep" aria-hidden="true">/</span>
+              <time id="time-total">00:00</time>
+            </div>
+
+            <details class="mc-help mc-area-help" data-dismissible>
+              <summary class="mc-help-trigger" aria-label="快捷键说明" title="快捷键说明">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+                  <rect x="3" y="6" width="18" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+                  <path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </summary>
+              <div class="mc-help-panel" role="region" aria-label="快捷键列表">
+                <p class="mc-help-title">时间轴操作</p>
+                <dl class="mc-help-list">
+                  <div class="mc-help-row"><dt><kbd>Shift ＋ 单击</kbd></dt><dd>以指针为中心放大</dd></div>
+                  <div class="mc-help-row"><dt><kbd>Shift ＋ 拖动</kbd></dt><dd>全局框选放大，局部平移</dd></div>
+                  <div class="mc-help-row"><dt><kbd>＋ / −</kbd></dt><dd>以播放头为中心缩放</dd></div>
+                  <div class="mc-help-row"><dt><kbd>F</kbd></dt><dd>切换局部或全局</dd></div>
+                  <div class="mc-help-row"><dt><kbd>空格 / R</kbd></dt><dd>播放暂停／重演该范围</dd></div>
+                  <div class="mc-help-row"><dt><kbd>[ / ]</kbd></dt><dd>上一个／下一个事件</dd></div>
+                  <div class="mc-help-row"><dt><kbd>← / →</kbd></dt><dd>画布切事件，缩览前后 5 秒</dd></div>
+                  <div class="mc-help-row"><dt><kbd>Shift ＋ ← / →</kbd></dt><dd>缩览上微调 1 秒</dd></div>
+                  <div class="mc-help-row"><dt><kbd>Esc</kbd></dt><dd>关闭帮助</dd></div>
+                </dl>
+              </div>
+            </details>
+          </section>
+        </div>
+      </section>
+
+      <!-- 四人对位 K/D 交互区 -->
+      <section class="matchups-section" aria-label="四人对位交锋记录">
+        <div class="section-bar">
+          <div class="section-heading">
+            <h2 class="section-title">四人对位</h2>
+          </div>
+          <button
+            type="button"
+            class="restore-btn"
+            id="btn-clear-focus"
+            data-action="clear-focus"
+            aria-label="恢复显示全部对手"
+            hidden
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span>全部恢复</span>
+          </button>
+        </div>
+
+        <div class="matchups-grid" id="matchups-grid"></div>
+      </section>
+
+      <!-- 当前交锋事件详情与实况画面预览 -->
+      <section class="inspector-section no-media" id="inspector-section" aria-label="事件详情与实况画面">
+        <div class="inspector-main">
+          <div class="encounter-bar" id="encounter-bar">
+            <div class="encounter-meta">
+              <span class="encounter-label" id="encounter-label">事件记录</span>
+              <span class="encounter-span" id="encounter-span"></span>
+              <div class="encounter-flags" id="encounter-flags"></div>
+            </div>
+            <p class="encounter-note" id="encounter-note" hidden></p>
+          </div>
+
+          <!-- 同段落全部事件 -->
+          <div class="encounter-events" id="encounter-events" role="group" aria-label="本段交锋事件序列"></div>
+
+          <!-- 选中事件详情 -->
+          <div class="event-detail-card" id="event-detail-card">
+            <div class="event-detail-top">
+              <span class="event-time-badge" id="detail-time">--:--.-</span>
+              <span class="event-kind-badge" id="detail-kind"></span>
+              <div class="event-tags" id="detail-tags"></div>
+              <button
+                type="button"
+                class="detail-library-btn"
+                id="btn-open-library"
+                data-action="open-library"
+                aria-label="在素材库定位当前事件"
+                hidden
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+                  <rect x="2.2" y="3" width="11.6" height="10" rx="1.8" stroke="currentColor" stroke-width="1.35"/>
+                  <path d="M6.4 6.1L10.3 8l-3.9 1.9V6.1Z" fill="currentColor"/>
+                </svg>
+                <span>素材库</span>
+              </button>
+            </div>
+            <div class="event-detail-body">
+              <p class="event-summary-text" id="detail-label"></p>
+              <div class="event-attribution" id="detail-attribution"></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="inspector-media" id="inspector-media" aria-label="事件关键帧" hidden></aside>
+      </section>
+    </main>
+  </div>
+
+  <div id="media-modal" role="dialog" aria-modal="true" aria-label="放大关键帧" hidden></div>
+
+  <script src="comet-score.js"></script>
+  <script src="comet-model.js"></script>
+  <script src="comet-playback.js"></script>
+  <script src="comet-ink-floor.js"></script>
+  <script src="comet-ink.js"></script>
+  <script src="comet-ink-impact.js"></script>
+  <script src="comet-scene.js"></script>
+  <script src="comet-hover-motion.js"></script>
+  <script src="comet-media.js"></script>
+  <script src="comet-evidence.js"></script>
+  <script src="comet-viewport.js"></script>
+  <script src="comets.js"></script>
+</body>
+</html>

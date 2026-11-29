@@ -1,0 +1,200 @@
+{
+  "schema": 2,
+  "codec": "png",
+  "fourcc": "png ",
+  "pixel_format": "rgba",
+  "theme": "purple_lime",
+  "palette": {
+    "name": "紫墨 × 青柠",
+    "ink": "#7737fb",
+    "accent": "#d8ff35",
+    "cream": "#fffceb",
+    "shadow": "#16111f"
+  },
+  "audio_codec": "pcm_s16le",
+  "audio_rate": 48000,
+  "audio_channels": 2,
+  "artwork": "Original nine rounded ink blobs and tilted two-line lettering restored from the first SplaReplay ink concept",
+  "audio_provenance": "Original filtered-noise impact and descending bubble synthesis for transition cues",
+  "build_tool": "Original Python QuickTime muxer + OpenCV PNG; no runtime encoder dependency",
+  "clips": {
+    "intro": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "frame_count": 79,
+      "sha256": "63441434b858b5bc332b18b619cb9d0317869a1987d6e6813d6aabcdf85c8f8e",
+      "audio": true,
+      "audio_cue_start_ms": 400,
+      "audio_cue_end_ms": 701,
+      "first_alpha_min_max": [
+        0,
+        0
+      ],
+      "last_alpha_min_max": [
+        0,
+        0
+      ],
+      "cover_ready_ms": 1200,
+      "opaque_start_ms": 200,
+      "opaque_last_ms": 2400,
+      "opaque_plateau_alpha_min_max": [
+        255,
+        255
+      ],
+      "full_title_hold_ms": 1000,
+      "opaque_seam_rgba_sha256": "9c534f660de55ccdce8e52717b7b22176558babe5195f2061a926d007d4fa40e"
+    },
+    "next": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "frame_count": 79,
+      "sha256": "4440bec877b5aa1488b60976cceef4a7a9556900210ab25120e3c01a152ee8a1",
+      "audio": true,
+      "audio_cue_start_ms": 400,
+      "audio_cue_end_ms": 701,
+      "first_alpha_min_max": [
+        0,
+        0
+      ],
+      "last_alpha_min_max": [
+        0,
+        0
+      ],
+      "cover_ready_ms": 1100,
+      "opaque_start_ms": 200,
+      "opaque_last_ms": 2400,
+      "opaque_plateau_alpha_min_max": [
+        255,
+        255
+      ],
+      "full_title_hold_ms": 900,
+      "opaque_seam_rgba_sha256": "27ca5202e8244e51366a1844574373c3c2b53ce1357ab049f3c87cec2f149063"
+    },
+    "return": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "frame_count": 79,
+      "sha256": "aacf14dd280a3018f652e6c91b99e1cd7d33f9f36cfa03ea38a7f1e85e12e340",
+      "audio": true,
+      "audio_cue_start_ms": 400,
+      "audio_cue_end_ms": 701,
+      "first_alpha_min_max": [
+        0,
+        0
+      ],
+      "last_alpha_min_max": [
+        0,
+        0
+      ],
+      "cover_ready_ms": 600,
+      "opaque_start_ms": 200,
+      "opaque_last_ms": 2400,
+      "opaque_plateau_alpha_min_max": [
+        255,
+        255
+      ],
+      "full_title_hold_ms": 400,
+      "opaque_seam_rgba_sha256": "b5ff3284a6463af50b34f4ff4736be2c0e2150e0a78635632304f14443a6d052"
+    },
+    "waiting": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "frame_count": 120,
+      "sha256": "4051f6878e190cacd870ea1965981f8b4176bb524c68b04576dafb8ed7a24b7f",
+      "audio": false,
+      "audio_cue_start_ms": null,
+      "audio_cue_end_ms": null,
+      "first_alpha_min_max": [
+        255,
+        255
+      ],
+      "last_alpha_min_max": [
+        255,
+        255
+      ],
+      "cover_ready_ms": 0,
+      "opaque_start_ms": 0,
+      "opaque_last_ms": 3966,
+      "opaque_plateau_alpha_min_max": [
+        255,
+        255
+      ],
+      "full_title_hold_ms": 0,
+      "opaque_seam_rgba_sha256": "3759d013ff06709caa6366d67bc9ac85fe67dc9f854d5b165d08e126b6228514"
+    }
+  },
+  "waiting_entrance": {
+    "file": "waiting-entry.mov",
+    "sha256": "369519a3b4b3b70697cce3acbb7f1554c188156c226f863b4e6d2b028e905f8a",
+    "duration_ms": 2000,
+    "opaque_start_ms": 300,
+    "ready_ms": 800
+  },
+  "captions": {
+    "本局鱿型": {
+      "file": "caption-highlight-0.png",
+      "sha256": "e906c5b03aaa42e7cc79cdca0c8d39de9050f9b595d3027d1315106ec1b73a93"
+    },
+    "原来强大的一直是我？！": {
+      "file": "caption-highlight-1.png",
+      "sha256": "e656f31dbe2e97799ddf7493eadc7c37db26055ebd4cbaca15c715cbeadd7427"
+    },
+    "这波，墨得感情": {
+      "file": "caption-highlight-2.png",
+      "sha256": "3cfa62f97bf4ee38f2793fd8fa1fb788fdd7341d8fd84789b314143dfb328b66"
+    },
+    "鱿我来秀一手": {
+      "file": "caption-highlight-3.png",
+      "sha256": "00cbd2899396302bd57a73fad616277599d5d9b026a9ac1aef2cd599210ab5a4"
+    },
+    "复活点见": {
+      "file": "caption-death-0.png",
+      "sha256": "2c1544b74348998ae34bcd71bbee40013edc185d4b14e9b9bca190ba6275370e"
+    },
+    "怎么又回家了？！": {
+      "file": "caption-death-1.png",
+      "sha256": "5ebdc1cd374c4534003b27377d782cab853b194fa88c86fd796ddaa09b4bc22c"
+    },
+    "刚才那波不算！": {
+      "file": "caption-death-2.png",
+      "sha256": "2adbd4a1de58afefca509dbf9a2d584be93543331e1afb6aa2732914b692bd68"
+    },
+    "鱿点失误，下次一定": {
+      "file": "caption-death-3.png",
+      "sha256": "33d32ae31e6ab836933169aa124bfc9b041f59d9287f289fb2efd01881e57d26"
+    },
+    "帅不过三秒": {
+      "file": "caption-mixed-0.png",
+      "sha256": "c91ad6c82ac6fcf3030411f0de17d2a243f734d893ffb992431851ecceb9c296"
+    },
+    "带走了，也被带走了": {
+      "file": "caption-mixed-1.png",
+      "sha256": "ceeafed58bb6236cc79507bf332b16ff0244820ee807c0fb9d4859bad836f294"
+    },
+    "鱿始鱿终，回家收工": {
+      "file": "caption-mixed-2.png",
+      "sha256": "5049f65dac171261bf8a23468614c8d02e81ed14229fcc902c7c1325ae6ee21a"
+    },
+    "再看一眼": {
+      "file": "caption-general-0.png",
+      "sha256": "01f1f704f35ff736d6124a2e4da2aecb1cdc48d40f0a487f448269b75c625551"
+    },
+    "这段有点东西": {
+      "file": "caption-general-1.png",
+      "sha256": "d6127945e6b4eb4ce146a646089417f1b0574109293a2599c8fb1ba32829e93b"
+    },
+    "墨迹一下，马上回来": {
+      "file": "caption-general-2.png",
+      "sha256": "01b8f6e3c0902bb77841ee9b6452a8d87b99830c9675702d19c0ab16b449d1b4"
+    }
+  },
+  "badge": {
+    "width": 320,
+    "height": 160,
+    "sha256": "ef15f00e9546600f4a4a0c508ee7445bd1b4c26be801b0c5aa8f09b3e5d4a765"
+  }
+}

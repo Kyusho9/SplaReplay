@@ -1,0 +1,1046 @@
+{
+  "快速爆破枪 精英": {
+    "key": "Blaster_LightLong_00",
+    "id": 250,
+    "sub_weapon": "毒雾",
+    "special_weapon": "吸墨机"
+  },
+  "快速爆破枪 精英装饰": {
+    "key": "Blaster_LightLong_01",
+    "id": 251,
+    "sub_weapon": "标线器",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "快速爆破枪 精英WNTR": {
+    "key": "Blaster_LightLong_02",
+    "id": 252,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "能量站"
+  },
+  "冲涂爆破枪": {
+    "key": "Blaster_LightShort_00",
+    "id": 230,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "终极发射"
+  },
+  "冲涂爆破枪 新型": {
+    "key": "Blaster_LightShort_01",
+    "id": 231,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "诱饵烟花"
+  },
+  "快速爆破枪": {
+    "key": "Blaster_Light_00",
+    "id": 240,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "三重龙卷风"
+  },
+  "快速爆破枪 装饰": {
+    "key": "Blaster_Light_01",
+    "id": 241,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "喷射背包"
+  },
+  "远距爆破枪": {
+    "key": "Blaster_Long_00",
+    "id": 220,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "弹跳声呐"
+  },
+  "远距爆破枪 改装": {
+    "key": "Blaster_Long_01",
+    "id": 221,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "火热爆破枪": {
+    "key": "Blaster_Middle_00",
+    "id": 210,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "巨大防护罩"
+  },
+  "火热爆破枪 改装": {
+    "key": "Blaster_Middle_01",
+    "id": 211,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "终极着陆"
+  },
+  "火热爆破枪 艳": {
+    "key": "Blaster_Middle_02",
+    "id": 212,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "螃蟹坦克"
+  },
+  "S-BLAST92": {
+    "key": "Blaster_Precision_00",
+    "id": 260,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "S-BLAST91": {
+    "key": "Blaster_Precision_01",
+    "id": 261,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "赞气弹"
+  },
+  "新星爆破枪": {
+    "key": "Blaster_Short_00",
+    "id": 200,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "新星爆破枪 新型": {
+    "key": "Blaster_Short_01",
+    "id": 201,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "终极印章"
+  },
+  "秩序爆破枪 复制": {
+    "key": "Blaster_Short_O",
+    "id": 205,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "文森": {
+    "key": "Brush_Heavy_00",
+    "id": 1120,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "弹跳声呐"
+  },
+  "文森·新艺术": {
+    "key": "Brush_Heavy_01",
+    "id": 1121,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "多重导弹"
+  },
+  "文森BRNZ": {
+    "key": "Brush_Heavy_02",
+    "id": 1122,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "终极发射"
+  },
+  "巴勃罗": {
+    "key": "Brush_Mini_00",
+    "id": 1100,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "巴勃罗·新艺术": {
+    "key": "Brush_Mini_01",
+    "id": 1101,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "终极印章"
+  },
+  "北斋": {
+    "key": "Brush_Normal_00",
+    "id": 1110,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "北斋·新艺术": {
+    "key": "Brush_Normal_01",
+    "id": 1111,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "墨雨云"
+  },
+  "北斋 彗": {
+    "key": "Brush_Normal_02",
+    "id": 1112,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "秩序排刷 复制": {
+    "key": "Brush_Normal_O",
+    "id": 1115,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "高压油管枪": {
+    "key": "Charger_Keeper_00",
+    "id": 2060,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "多重导弹"
+  },
+  "高压油管枪 改装": {
+    "key": "Charger_Keeper_01",
+    "id": 2061,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "终极印章"
+  },
+  "14式竹筒枪·甲": {
+    "key": "Charger_Light_00",
+    "id": 2050,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "14式竹筒枪·乙": {
+    "key": "Charger_Light_01",
+    "id": 2051,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "诱饵烟花"
+  },
+  "4K准星枪": {
+    "key": "Charger_LongScope_00",
+    "id": 2040,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "弹跳声呐"
+  },
+  "4K准星枪 改装": {
+    "key": "Charger_LongScope_01",
+    "id": 2041,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "公升4K": {
+    "key": "Charger_Long_00",
+    "id": 2030,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "弹跳声呐"
+  },
+  "公升4K 改装": {
+    "key": "Charger_Long_01",
+    "id": 2031,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "斯普拉准星枪": {
+    "key": "Charger_NormalScope_00",
+    "id": 2020,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "吸墨机"
+  },
+  "斯普拉准星枪 联名": {
+    "key": "Charger_NormalScope_01",
+    "id": 2021,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "三重龙卷风"
+  },
+  "斯普拉准星枪FRST": {
+    "key": "Charger_NormalScope_02",
+    "id": 2022,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "螃蟹坦克"
+  },
+  "斯普拉蓄力狙击枪": {
+    "key": "Charger_Normal_00",
+    "id": 2010,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "吸墨机"
+  },
+  "斯普拉蓄力狙击枪 联名": {
+    "key": "Charger_Normal_01",
+    "id": 2011,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "三重龙卷风"
+  },
+  "斯普拉蓄力狙击枪FRST": {
+    "key": "Charger_Normal_02",
+    "id": 2012,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "螃蟹坦克"
+  },
+  "秩序蓄力狙击枪 复制": {
+    "key": "Charger_Normal_O",
+    "id": 2015,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "吸墨机"
+  },
+  "R-PEN/5H": {
+    "key": "Charger_Pencil_00",
+    "id": 2070,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "能量站"
+  },
+  "R-PEN/5B": {
+    "key": "Charger_Pencil_01",
+    "id": 2071,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "墨雨云"
+  },
+  "鱿快洁α": {
+    "key": "Charger_Quick_00",
+    "id": 2000,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "巨大防护罩"
+  },
+  "鱿快洁β": {
+    "key": "Charger_Quick_01",
+    "id": 2001,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "双重清洁枪": {
+    "key": "Maneuver_Dual_00",
+    "id": 5030,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "弹跳声呐"
+  },
+  "双重清洁枪 改装": {
+    "key": "Maneuver_Dual_01",
+    "id": 5031,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "诱饵烟花"
+  },
+  "双重清洁枪 蹄": {
+    "key": "Maneuver_Dual_02",
+    "id": 5032,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "浮墨幕墙"
+  },
+  "开尔文525": {
+    "key": "Maneuver_Gallon_00",
+    "id": 5020,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "赞气弹"
+  },
+  "开尔文525 装饰": {
+    "key": "Maneuver_Gallon_01",
+    "id": 5021,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "终极发射"
+  },
+  "灭熄FF": {
+    "key": "Maneuver_Long_00",
+    "id": 5050,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "灭熄FF 改装": {
+    "key": "Maneuver_Long_01",
+    "id": 5051,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "斯普拉机动枪": {
+    "key": "Maneuver_Normal_00",
+    "id": 5010,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "螃蟹坦克"
+  },
+  "斯普拉机动枪 联名": {
+    "key": "Maneuver_Normal_01",
+    "id": 5011,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "终极着陆"
+  },
+  "斯普拉机动枪 耀": {
+    "key": "Maneuver_Normal_02",
+    "id": 5012,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "巨大防护罩"
+  },
+  "秩序机动枪 复制": {
+    "key": "Maneuver_Normal_O",
+    "id": 5015,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "螃蟹坦克"
+  },
+  "溅镀枪": {
+    "key": "Maneuver_Short_00",
+    "id": 5000,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "能量站"
+  },
+  "溅镀枪·新艺术": {
+    "key": "Maneuver_Short_01",
+    "id": 5001,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "溅镀枪OWL": {
+    "key": "Maneuver_Short_02",
+    "id": 5002,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "四重弹跳手枪 黑": {
+    "key": "Maneuver_Stepper_00",
+    "id": 5040,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "四重弹跳手枪 白": {
+    "key": "Maneuver_Stepper_01",
+    "id": 5041,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "触手喷射"
+  },
+  "碳纤维滚筒": {
+    "key": "Roller_Compact_00",
+    "id": 1000,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "碳纤维滚筒 装饰": {
+    "key": "Roller_Compact_01",
+    "id": 1001,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "终极发射"
+  },
+  "碳纤维滚筒ANGL": {
+    "key": "Roller_Compact_02",
+    "id": 1002,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "诱饵烟花"
+  },
+  "电动马达滚筒": {
+    "key": "Roller_Heavy_00",
+    "id": 1020,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "能量站"
+  },
+  "电动马达滚筒 高磁波": {
+    "key": "Roller_Heavy_01",
+    "id": 1021,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "诱饵烟花"
+  },
+  "电动马达滚筒 冥": {
+    "key": "Roller_Heavy_02",
+    "id": 1022,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "可变式滚筒": {
+    "key": "Roller_Hunter_00",
+    "id": 1030,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "多重导弹"
+  },
+  "可变式滚筒 金属箔": {
+    "key": "Roller_Hunter_01",
+    "id": 1031,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "浮墨幕墙"
+  },
+  "斯普拉滚筒": {
+    "key": "Roller_Normal_00",
+    "id": 1010,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "巨大防护罩"
+  },
+  "斯普拉滚筒 联名": {
+    "key": "Roller_Normal_01",
+    "id": 1011,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "秩序滚筒 复制": {
+    "key": "Roller_Normal_O",
+    "id": 1015,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "巨大防护罩"
+  },
+  "宽滚筒": {
+    "key": "Roller_Wide_00",
+    "id": 1040,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "吸墨机"
+  },
+  "宽滚筒 联名": {
+    "key": "Roller_Wide_01",
+    "id": 1041,
+    "sub_weapon": "标线器",
+    "special_weapon": "墨雨云"
+  },
+  "宽滚筒 惑": {
+    "key": "Roller_Wide_02",
+    "id": 1042,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "终极着陆"
+  },
+  "巨齿刮水刀 薄荷": {
+    "key": "Saber_Heavy_00",
+    "id": 8020,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "巨大防护罩"
+  },
+  "巨齿刮水刀 墨黑": {
+    "key": "Saber_Heavy_01",
+    "id": 8021,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "喷射背包"
+  },
+  "雨刷刮水刀": {
+    "key": "Saber_Lite_00",
+    "id": 8010,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "终极印章"
+  },
+  "雨刷刮水刀 装饰": {
+    "key": "Saber_Lite_01",
+    "id": 8011,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "多重导弹"
+  },
+  "雨刷刮水刀RUST": {
+    "key": "Saber_Lite_02",
+    "id": 8012,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "终极发射"
+  },
+  "工作刮水刀": {
+    "key": "Saber_Normal_00",
+    "id": 8000,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "工作刮水刀·新艺术": {
+    "key": "Saber_Normal_01",
+    "id": 8001,
+    "sub_weapon": "毒雾",
+    "special_weapon": "螃蟹坦克"
+  },
+  "工作刮水刀 封": {
+    "key": "Saber_Normal_02",
+    "id": 8002,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "赞气弹"
+  },
+  "秩序刮水刀 复制": {
+    "key": "Saber_Normal_O",
+    "id": 8005,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "触手喷射"
+  },
+  "特工配件": {
+    "key": "Shelter_Compact_00",
+    "id": 6020,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "特工配件 姐妹": {
+    "key": "Shelter_Compact_01",
+    "id": 6021,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "浮墨幕墙"
+  },
+  "特工配件 缭": {
+    "key": "Shelter_Compact_02",
+    "id": 6022,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "24式可替换伞·甲": {
+    "key": "Shelter_Focus_00",
+    "id": 6030,
+    "sub_weapon": "标线器",
+    "special_weapon": "巨大防护罩"
+  },
+  "24式可替换伞·乙": {
+    "key": "Shelter_Focus_01",
+    "id": 6031,
+    "sub_weapon": "毒雾",
+    "special_weapon": "终极着陆"
+  },
+  "遮阳防空伞": {
+    "key": "Shelter_Normal_00",
+    "id": 6000,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "三重龙卷风"
+  },
+  "遮阳防空伞 姐妹": {
+    "key": "Shelter_Normal_01",
+    "id": 6001,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "喷射背包"
+  },
+  "秩序防空伞 复制": {
+    "key": "Shelter_Normal_O",
+    "id": 6005,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "三重龙卷风"
+  },
+  "露营防空伞": {
+    "key": "Shelter_Wide_00",
+    "id": 6010,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "吸墨机"
+  },
+  "露营防空伞 姐妹": {
+    "key": "Shelter_Wide_01",
+    "id": 6011,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "终极发射"
+  },
+  "露营防空伞CREM": {
+    "key": "Shelter_Wide_02",
+    "id": 6012,
+    "sub_weapon": "毒雾",
+    "special_weapon": "诱饵烟花"
+  },
+  "专业模型枪MG": {
+    "key": "Shooter_Blaze_00",
+    "id": 30,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "专业模型枪RG": {
+    "key": "Shooter_Blaze_01",
+    "id": 31,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "赞气弹"
+  },
+  "专业模型枪 彩": {
+    "key": "Shooter_Blaze_02",
+    "id": 32,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "浮墨幕墙"
+  },
+  "顶尖射击枪": {
+    "key": "Shooter_Expert_00",
+    "id": 70,
+    "sub_weapon": "标线器",
+    "special_weapon": "螃蟹坦克"
+  },
+  "顶尖射击枪 联名": {
+    "key": "Shooter_Expert_01",
+    "id": 71,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "赞气弹"
+  },
+  "顶尖射击枪FRZN": {
+    "key": "Shooter_Expert_02",
+    "id": 72,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "多重导弹"
+  },
+  "新叶射击枪": {
+    "key": "Shooter_First_00",
+    "id": 10,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "巨大防护罩"
+  },
+  "枫叶射击枪": {
+    "key": "Shooter_First_01",
+    "id": 11,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "弹跳声呐"
+  },
+  "开瓶喷泉枪": {
+    "key": "Shooter_Flash_00",
+    "id": 400,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "终极发射"
+  },
+  "开瓶喷泉枪 金属箔": {
+    "key": "Shooter_Flash_01",
+    "id": 401,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "浮墨幕墙"
+  },
+  ".52加仑": {
+    "key": "Shooter_Gravity_00",
+    "id": 50,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  ".52加仑 装饰": {
+    "key": "Shooter_Gravity_01",
+    "id": 51,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "浮墨幕墙"
+  },
+  ".96加仑": {
+    "key": "Shooter_Heavy_00",
+    "id": 80,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "吸墨机"
+  },
+  ".96加仑 装饰": {
+    "key": "Shooter_Heavy_01",
+    "id": 81,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "帝王鱿鱼"
+  },
+  ".96加仑 爪": {
+    "key": "Shooter_Heavy_02",
+    "id": 82,
+    "sub_weapon": "标线器",
+    "special_weapon": "能量站"
+  },
+  "喷射清洁枪": {
+    "key": "Shooter_Long_00",
+    "id": 90,
+    "sub_weapon": "标线器",
+    "special_weapon": "吸墨机"
+  },
+  "喷射清洁枪 改装": {
+    "key": "Shooter_Long_01",
+    "id": 91,
+    "sub_weapon": "毒雾",
+    "special_weapon": "墨雨云"
+  },
+  "喷射清洁枪COBR": {
+    "key": "Shooter_Long_02",
+    "id": 92,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "终极着陆"
+  },
+  "斯普拉射击枪": {
+    "key": "Shooter_Normal_00",
+    "id": 40,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "终极发射"
+  },
+  "斯普拉射击枪 联名": {
+    "key": "Shooter_Normal_01",
+    "id": 41,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "斯普拉射击枪 煌": {
+    "key": "Shooter_Normal_02",
+    "id": 42,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "英雄射击枪 复制": {
+    "key": "Shooter_Normal_H",
+    "id": 45,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "终极发射"
+  },
+  "秩序射击枪 复制": {
+    "key": "Shooter_Normal_O",
+    "id": 47,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "终极发射"
+  },
+  "章鱼射击枪 复制": {
+    "key": "Shooter_Normal_Oct",
+    "id": 46,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "塑料瓶射击枪 复制": {
+    "key": "Shooter_Normal_S",
+    "id": 48,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "窄域标记枪": {
+    "key": "Shooter_Precision_00",
+    "id": 20,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "螃蟹坦克"
+  },
+  "窄域标记枪 新型": {
+    "key": "Shooter_Precision_01",
+    "id": 21,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "窄域标记枪GECK": {
+    "key": "Shooter_Precision_02",
+    "id": 22,
+    "sub_weapon": "毒雾",
+    "special_weapon": "墨雨云"
+  },
+  "太空射击枪": {
+    "key": "Shooter_QuickLong_00",
+    "id": 100,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "太空射击枪 联名": {
+    "key": "Shooter_QuickLong_01",
+    "id": 101,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "喷射背包"
+  },
+  "N-ZAP85": {
+    "key": "Shooter_QuickMiddle_00",
+    "id": 60,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "能量站"
+  },
+  "N-ZAP89": {
+    "key": "Shooter_QuickMiddle_01",
+    "id": 61,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "诱饵烟花"
+  },
+  "广域标记枪": {
+    "key": "Shooter_Short_00",
+    "id": 0,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "终极印章"
+  },
+  "广域标记枪 新型": {
+    "key": "Shooter_Short_01",
+    "id": 1,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "H3卷管枪": {
+    "key": "Shooter_TripleMiddle_00",
+    "id": 310,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "能量站"
+  },
+  "H3卷管枪D": {
+    "key": "Shooter_TripleMiddle_01",
+    "id": 311,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "巨大防护罩"
+  },
+  "H3卷管枪SNAK": {
+    "key": "Shooter_TripleMiddle_02",
+    "id": 312,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "L3卷管枪": {
+    "key": "Shooter_TripleQuick_00",
+    "id": 300,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "螃蟹坦克"
+  },
+  "L3卷管枪D": {
+    "key": "Shooter_TripleQuick_01",
+    "id": 301,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "终极印章"
+  },
+  "L3卷管枪 箔": {
+    "key": "Shooter_TripleQuick_02",
+    "id": 302,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "喷射背包"
+  },
+  "满溢泡澡泼桶": {
+    "key": "Slosher_Bathtub_00",
+    "id": 3030,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "墨雨云"
+  },
+  "满溢泡澡泼桶 装饰": {
+    "key": "Slosher_Bathtub_01",
+    "id": 3031,
+    "sub_weapon": "标线器",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "洗笔桶": {
+    "key": "Slosher_Diffusion_00",
+    "id": 3010,
+    "sub_weapon": "毒雾",
+    "special_weapon": "喷射背包"
+  },
+  "洗笔桶·新艺术": {
+    "key": "Slosher_Diffusion_01",
+    "id": 3011,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "能量站"
+  },
+  "洗笔桶ASH": {
+    "key": "Slosher_Diffusion_02",
+    "id": 3012,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "浮墨幕墙"
+  },
+  "墨瀑淋": {
+    "key": "Slosher_Double_00",
+    "id": 3050,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "墨瀑淋D": {
+    "key": "Slosher_Double_01",
+    "id": 3051,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "弹跳声呐"
+  },
+  "墨瀑淋 角": {
+    "key": "Slosher_Double_02",
+    "id": 3052,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "螃蟹坦克"
+  },
+  "回旋泼桶": {
+    "key": "Slosher_Launcher_00",
+    "id": 3020,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "赞气弹"
+  },
+  "回旋泼桶 新型": {
+    "key": "Slosher_Launcher_01",
+    "id": 3021,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "终极发射"
+  },
+  "飞溅泼桶": {
+    "key": "Slosher_Strong_00",
+    "id": 3000,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "飞溅泼桶 装饰": {
+    "key": "Slosher_Strong_01",
+    "id": 3001,
+    "sub_weapon": "标线器",
+    "special_weapon": "触手喷射"
+  },
+  "秩序泼桶 复制": {
+    "key": "Slosher_Strong_O",
+    "id": 3005,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "三重龙卷风"
+  },
+  "爆炸泼桶": {
+    "key": "Slosher_Washtub_00",
+    "id": 3040,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "墨雨云"
+  },
+  "爆炸泼桶 改装": {
+    "key": "Slosher_Washtub_01",
+    "id": 3041,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "终极着陆"
+  },
+  "圆珠笔": {
+    "key": "Spinner_Downpour_00",
+    "id": 4030,
+    "sub_weapon": "碳酸炸弹",
+    "special_weapon": "喷射背包"
+  },
+  "圆珠笔·新艺术": {
+    "key": "Spinner_Downpour_01",
+    "id": 4031,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "吸墨机"
+  },
+  "审查者": {
+    "key": "Spinner_HyperShort_00",
+    "id": 4050,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "能量站"
+  },
+  "审查者·新艺术": {
+    "key": "Spinner_HyperShort_01",
+    "id": 4051,
+    "sub_weapon": "斯普拉炸弹",
+    "special_weapon": "螃蟹坦克"
+  },
+  "消防栓旋转枪": {
+    "key": "Spinner_Hyper_00",
+    "id": 4020,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "赞气弹"
+  },
+  "消防栓旋转枪 改装": {
+    "key": "Spinner_Hyper_01",
+    "id": 4021,
+    "sub_weapon": "墨汁陷阱",
+    "special_weapon": "浮墨幕墙"
+  },
+  "消防栓旋转枪 压": {
+    "key": "Spinner_Hyper_02",
+    "id": 4022,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "巨大防护罩"
+  },
+  "斯普拉旋转枪": {
+    "key": "Spinner_Quick_00",
+    "id": 4000,
+    "sub_weapon": "快速炸弹",
+    "special_weapon": "终极印章"
+  },
+  "斯普拉旋转枪 联名": {
+    "key": "Spinner_Quick_01",
+    "id": 4001,
+    "sub_weapon": "毒雾",
+    "special_weapon": "巨大防护罩"
+  },
+  "斯普拉旋转枪PYTN": {
+    "key": "Spinner_Quick_02",
+    "id": 4002,
+    "sub_weapon": "跳跃信标",
+    "special_weapon": "终极发射"
+  },
+  "鹦鹉螺号47": {
+    "key": "Spinner_Serein_00",
+    "id": 4040,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "墨雨云"
+  },
+  "鹦鹉螺号79": {
+    "key": "Spinner_Serein_01",
+    "id": 4041,
+    "sub_weapon": "吸盘炸弹",
+    "special_weapon": "终极着陆"
+  },
+  "桶装旋转枪": {
+    "key": "Spinner_Standard_00",
+    "id": 4010,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "弹跳声呐"
+  },
+  "桶装旋转枪 装饰": {
+    "key": "Spinner_Standard_01",
+    "id": 4011,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "帝王鱿鱼"
+  },
+  "秩序旋转枪 复制": {
+    "key": "Spinner_Standard_O",
+    "id": 4015,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "弹跳声呐"
+  },
+  "邦普V": {
+    "key": "Stringer_Explosion_00",
+    "id": 7030,
+    "sub_weapon": "机器人炸弹",
+    "special_weapon": "终极印章"
+  },
+  "邦普V 改装": {
+    "key": "Stringer_Explosion_01",
+    "id": 7031,
+    "sub_weapon": "定点侦测器",
+    "special_weapon": "弹跳声呐"
+  },
+  "三发猎鱼弓": {
+    "key": "Stringer_Normal_00",
+    "id": 7010,
+    "sub_weapon": "毒雾",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "三发猎鱼弓 联名": {
+    "key": "Stringer_Normal_01",
+    "id": 7011,
+    "sub_weapon": "洒墨器",
+    "special_weapon": "诱饵烟花"
+  },
+  "三发猎鱼弓 灯": {
+    "key": "Stringer_Normal_02",
+    "id": 7012,
+    "sub_weapon": "标线器",
+    "special_weapon": "喷射背包"
+  },
+  "秩序猎鱼弓 复制": {
+    "key": "Stringer_Normal_O",
+    "id": 7015,
+    "sub_weapon": "毒雾",
+    "special_weapon": "喇叭镭射5.1ch"
+  },
+  "LACT-450": {
+    "key": "Stringer_Short_00",
+    "id": 7020,
+    "sub_weapon": "冰壶炸弹",
+    "special_weapon": "多重导弹"
+  },
+  "LACT-450 装饰": {
+    "key": "Stringer_Short_01",
+    "id": 7021,
+    "sub_weapon": "斯普拉防护墙",
+    "special_weapon": "鲨鱼坐骑"
+  },
+  "LACT-450MILK": {
+    "key": "Stringer_Short_02",
+    "id": 7022,
+    "sub_weapon": "鱼雷",
+    "special_weapon": "赞气弹"
+  }
+}

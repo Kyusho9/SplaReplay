@@ -1,0 +1,142 @@
+/* Ranked scoreboard score-count subtle cross-dissolve without layout shift */
+#ranked-scoreboard .score-count {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+#ranked-scoreboard .score-count::after {
+  content: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  text-align: inherit;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+  opacity: 0;
+  visibility: hidden;
+}
+
+#ranked-scoreboard .score-count.is-fade-a[data-previous]:not([data-previous=""]) {
+  animation: ranked-score-in-a 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+#ranked-scoreboard .score-count.is-fade-b[data-previous]:not([data-previous=""]) {
+  animation: ranked-score-in-b 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+#ranked-scoreboard .score-count.is-fade-a[data-previous]:not([data-previous=""])::after {
+  content: attr(data-previous);
+  content: attr(data-previous) / "";
+  animation: ranked-score-out-a 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#ranked-scoreboard .score-count.is-fade-b[data-previous]:not([data-previous=""])::after {
+  content: attr(data-previous);
+  content: attr(data-previous) / "";
+  animation: ranked-score-out-b 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ranked-score-in-a {
+  0% {
+    -webkit-text-fill-color: transparent;
+    transform: translate3d(0, 0.2em, 0);
+  }
+  100% {
+    -webkit-text-fill-color: currentColor;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ranked-score-in-b {
+  0% {
+    -webkit-text-fill-color: transparent;
+    transform: translate3d(0, 0.2em, 0);
+  }
+  100% {
+    -webkit-text-fill-color: currentColor;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ranked-score-out-a {
+  0% {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(0, -0.2em, 0);
+  }
+  85% {
+    opacity: 0;
+    visibility: visible;
+    transform: translate3d(0, -0.2em, 0);
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, -0.2em, 0);
+  }
+}
+
+@keyframes ranked-score-out-b {
+  0% {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(0, -0.2em, 0);
+  }
+  85% {
+    opacity: 0;
+    visibility: visible;
+    transform: translate3d(0, -0.2em, 0);
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, -0.2em, 0);
+  }
+}
+
+html[data-reduced="true"] #ranked-scoreboard .score-count,
+html[data-reduced="true"] #ranked-scoreboard .score-count.is-fade-a[data-previous]:not([data-previous=""]),
+html[data-reduced="true"] #ranked-scoreboard .score-count.is-fade-b[data-previous]:not([data-previous=""]) {
+  animation: none;
+  transform: none;
+}
+
+html[data-reduced="true"] #ranked-scoreboard .score-count::after,
+html[data-reduced="true"] #ranked-scoreboard .score-count.is-fade-a[data-previous]:not([data-previous=""])::after,
+html[data-reduced="true"] #ranked-scoreboard .score-count.is-fade-b[data-previous]:not([data-previous=""])::after {
+  content: none;
+  animation: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ranked-scoreboard .score-count,
+  #ranked-scoreboard .score-count.is-fade-a[data-previous]:not([data-previous=""]),
+  #ranked-scoreboard .score-count.is-fade-b[data-previous]:not([data-previous=""]) {
+    animation: none;
+    transform: none;
+  }
+
+  #ranked-scoreboard .score-count::after,
+  #ranked-scoreboard .score-count.is-fade-a[data-previous]:not([data-previous=""])::after,
+  #ranked-scoreboard .score-count.is-fade-b[data-previous]:not([data-previous=""])::after {
+    content: none;
+    animation: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+
+#ranked-scoreboard .score-count[data-estimated] {
+  text-decoration: underline dotted;
+  text-underline-offset: .17em;
+  text-decoration-thickness: 1px;
+}

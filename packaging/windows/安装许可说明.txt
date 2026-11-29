@@ -1,0 +1,6 @@
+SplaReplay 安装许可与素材说明
+
+SplaReplay 是九霄不乐制作的非官方回放工具。
+项目原创代码和文档的许可条文请见安装目录中的 LICENSE。
+
+《斯普拉遁 3》的名称、角色、武器图像及游戏语音等权利归原权利人所有。随包提供的 Python、Qt、FFmpeg 等第三方组件按各自许可提供，详情见安装目录中的 THIRD-PARTY-NOTICES.md。

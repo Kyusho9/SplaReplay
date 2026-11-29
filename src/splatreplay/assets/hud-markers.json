@@ -1,0 +1,86 @@
+{
+  "labels0": {
+    "size": [
+      34,
+      23
+    ]
+  },
+  "labels1": {
+    "size": [
+      34,
+      23
+    ]
+  },
+  "track_labels": {
+    "size": [
+      32,
+      22
+    ]
+  },
+  "win": {
+    "size": [
+      96,
+      28
+    ]
+  },
+  "lose": {
+    "size": [
+      122,
+      29
+    ]
+  },
+  "knockout": {
+    "size": [
+      97,
+      37
+    ]
+  },
+  "count_suffix": {
+    "size": [
+      57,
+      27
+    ]
+  },
+  "overtime": {
+    "size": [
+      92,
+      33
+    ]
+  },
+  "rule": {
+    "size": [
+      59,
+      28
+    ]
+  },
+  "death": {
+    "size": [
+      63,
+      25
+    ]
+  },
+  "cross": {
+    "size": [
+      30,
+      29
+    ]
+  },
+  "saved": {
+    "size": [
+      85,
+      35
+    ]
+  },
+  "saving": {
+    "size": [
+      162,
+      35
+    ]
+  },
+  "photo": {
+    "size": [
+      85,
+      35
+    ]
+  }
+}

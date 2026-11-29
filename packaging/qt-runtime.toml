@@ -1,0 +1,12 @@
+# Qt bindings used directly by SplaReplay and by the WebEngine bindings.
+modules = [
+    "QtCore", "QtGui", "QtMultimedia", "QtMultimediaWidgets", "QtNetwork",
+    "QtPrintSupport", "QtSvg", "QtWebChannel", "QtWebEngineCore",
+    "QtWebEngineWidgets", "QtWidgets",
+]
+
+# Runtime plugin groups for Widgets, multimedia and WebEngine.
+plugins = [
+    "generic", "iconengines", "imageformats", "multimedia", "networkinformation",
+    "platforms", "position", "styles", "tls",
+]
