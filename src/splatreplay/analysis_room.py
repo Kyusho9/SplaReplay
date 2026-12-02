@@ -40,17 +40,17 @@ class _Loaded(QObject):
 
 
 class _BuildRoom(QRunnable):
-    def __init__(self, token, group, scan, folder, window, artwork_pack, upgrade):
+    def __init__(self, token, group, scan, folder, cfg, artwork_pack, upgrade):
         super().__init__()
-        self.token, self.group, self.scan, self.folder, self.window = token, group, scan, folder, window
+        self.token, self.group, self.scan, self.folder, self.cfg = token, group, scan, folder, cfg
         self.signals = _Loaded()
         self.upgrade = upgrade
         self.artwork_pack = artwork_pack
 
     def run(self):
         try:
-            data = room_match(self.group, self.scan, self.folder, window=self.window,
-                              artwork_pack=self.artwork_pack)
+            data = room_match(self.group, self.scan, self.folder, window=self.cfg.multikill_window,
+                              artwork_pack=self.artwork_pack, clip_settings=self.cfg)
         except (ValueError, TypeError, OSError, KeyError, RuntimeError) as error:
             self.signals.finished.emit(self.token, None, str(error))
         else:
@@ -93,6 +93,12 @@ class _CursorBridge(QObject):
 
     @Slot(str, str, int, result=bool)
     def eventMedia(self, mid, generation, index):
+        return self.room.open_event_media(mid, generation, index)
+
+    @Slot(str, str, int, str, "QVariantMap", result=bool)
+    def eventStillMedia(self, mid, generation, index, kind, rect):
+        if self.room.handoff:
+            return self.room.handoff.open_card(mid, generation, index, -1, -1, rect, still_kind=kind)
         return self.room.open_event_media(mid, generation, index)
 
     @Slot(str, str, int, str, "QVariantMap", result=str)
@@ -143,6 +149,7 @@ class AnalysisRoom(QWidget):
         from .workspace_heading import WorkspaceHeading
         self.panel = panel
         self.setAccessibleName("对战分析室")
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.header = WorkspaceHeading(self)
         self.header.matchChosen.connect(self.select_match)
         self.return_button = _ChromeButton("回放资料库", "arrow_left", variant="subtle", parent=self)
@@ -164,6 +171,7 @@ class AnalysisRoom(QWidget):
         self.web = None
         self.mid, self.position_ms = "", 0
         self.active = False
+        self._play_when_ready = False
         self._closed = False
         self._token = 0
         self._generation = 0
@@ -196,17 +204,34 @@ class AnalysisRoom(QWidget):
 
         self.web.page().runJavaScript("Boolean(window.CometUI?.openCurrentPreview?.())", 0, opened)
 
-    def activate(self, mid="", position_ms=0):
+    def activate(self, mid="", position_ms=0, playing=False):
         self.active = True
+        self._play_when_ready = playing
         self._generation += 1
         if mid:
             self.mid, self.position_ms = mid, max(0, int(position_ms))
         self.refresh()
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
         if self._ready and self._loaded_id == self.mid:
             self._restore_cursor()
+            self._focus_timeline()
+
+    def keyPressEvent(self, event):
+        if (self.active and self.mid and not self._ready and event.key() == Qt.Key.Key_Space
+                and event.modifiers() == Qt.KeyboardModifier.NoModifier):
+            if not event.isAutoRepeat():
+                self._play_when_ready = not self._play_when_ready
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def _focus_timeline(self):
+        self.web.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.web.page().runJavaScript("document.getElementById('overview-track')?.focus({preventScroll:true})")
 
     def deactivate(self, final_position=None):
         self.active = False
+        self._play_when_ready = False
         self._generation += 1
         if not self.web or not self._ready:
             return
@@ -229,6 +254,7 @@ class AnalysisRoom(QWidget):
         if not self.active or not mid or mid == self.mid or not any(key == mid for key, _ in self._items):
             return
         self.mid, self.position_ms = mid, 0
+        self._play_when_ready = False
         self._attribution_view = None
         self.refresh()
 
@@ -264,10 +290,10 @@ class AnalysisRoom(QWidget):
             self.status.setText("对局结束后，可在这里查看交手经过。" if self._locked_id else "有对局记录后，可在这里查看交手经过。")
             self.stack.setCurrentWidget(self.status)
             return
-        window = self._window.cfg.multikill_window
-        artwork = self._window.cfg.artwork_pack_path
-        artwork_pack = self._window.cfg.path(artwork) if artwork else None
-        source = (self.panel.directory, group.match_id, scan, id(group), window, artwork_pack)
+        cfg = self._window.cfg
+        timing = (cfg.multikill_window, cfg.highlight_pre_roll, cfg.death_pre_roll, cfg.post_roll)
+        artwork_pack = cfg.path(cfg.artwork_pack_path) if cfg.artwork_pack_path else None
+        source = (self.panel.directory, group.match_id, scan, id(group), timing, artwork_pack)
         if self._source == source:
             return
         self._source = source
@@ -287,7 +313,7 @@ class AnalysisRoom(QWidget):
                 stamps.append(file.stat().st_mtime_ns if file else None)
             except OSError:
                 stamps.append(None)
-        key = (self.panel.directory, group.match_id, window, artwork_pack, media, group.photos, report,
+        key = (self.panel.directory, group.match_id, timing, artwork_pack, media, group.photos, report,
                scan.events.get(self.mid, []) if scan else [], scan.story_signals.get(self.mid, []) if scan else [], stamps)
         if self._key == key:
             return
@@ -301,7 +327,7 @@ class AnalysisRoom(QWidget):
         self.stack.setCurrentWidget(self.status)
         upgrade = (game_dir, self.mid, epoch, full.path if full else None, bool(artwork_pack and
                                                                               (artwork_pack / "badges").is_dir()))
-        task = _BuildRoom(self._token, group, scan, self.panel.directory, window, artwork_pack,
+        task = _BuildRoom(self._token, group, scan, self.panel.directory, cfg, artwork_pack,
                           bool((game_dir or full) and upgrade not in self._upgrades))
         if game_dir or full:
             self._upgrades.add(upgrade)
@@ -414,7 +440,9 @@ new QWebChannel(qt.webChannelTransport, channel => {
     const done = opened => {
       if (!opened) window.dispatchEvent(new CustomEvent('spla-event-media-unavailable', {detail:d}));
     };
-    if (d.rect && Number.isInteger(d.previewToken))
+    if (d.rect && typeof d.stillKind === 'string')
+      bridge.eventStillMedia(d.matchId, String(d.generation), d.sourceIndex, d.stillKind, d.rect, done);
+    else if (d.rect && Number.isInteger(d.previewToken))
       bridge.eventLoopMedia(d.matchId, String(d.generation), d.sourceIndex, d.previewToken,
                             Number.isInteger(d.offsetMs) ? d.offsetMs : -1, d.rect, done);
     else bridge.eventMedia(d.matchId, String(d.generation), d.sourceIndex, done);
@@ -443,8 +471,11 @@ new QWebChannel(qt.webChannelTransport, channel => {
                 self.frame_presented.emit()
                 return
             self._loaded_id = self.mid
+            focus_timeline = self.active and self.hasFocus()
             self.stack.setCurrentWidget(self.web)
             self._restore_cursor()
+            if focus_timeline:
+                self._focus_timeline()
             saved = self._attribution_view
             if saved and saved[0] == self.mid:
                 _, identity, choice, view = saved
@@ -461,9 +492,11 @@ new QWebChannel(qt.webChannelTransport, channel => {
 
     def _restore_cursor(self):
         if self.web and self._ready:
+            play = "window.CometUI?.togglePlay();" if self.active and self._play_when_ready else ""
+            self._play_when_ready = False
             self.web.page().runJavaScript(
                 f"window.SplaRoomSession.generation='{self._generation}';" + self._theme_script() +
-                f"window.CometUI?.setPositionMs({self.position_ms});" + """
+                f"window.CometUI?.setPositionMs({self.position_ms});" + play + """
                 (() => {
                   const {matchId, generation} = window.SplaRoomSession;
                   const report = () => requestAnimationFrame(() => requestAnimationFrame(() =>

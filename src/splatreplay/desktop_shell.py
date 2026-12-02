@@ -4,7 +4,7 @@ import shutil
 import time
 from pathlib import Path
 from PySide6.QtCore import (
-    QEvent, QObject, QPointF, QRectF, QRunnable, QSignalBlocker, QSize, QThreadPool, Qt, QTimer, Signal,
+    QEvent, QObject, QPointF, QRectF, QRunnable, QSize, QThreadPool, Qt, QTimer, Signal,
 )
 from PySide6.QtGui import (
     QColor, QFont, QFontMetrics, QIcon, QImage, QImageReader, QKeySequence, QPainter, QPainterPath,
@@ -21,7 +21,6 @@ from .branding import BrandLockup
 from .sidebar_art import SidebarArtwork, sidebar_weapon
 from .local_artwork import artwork_image
 from .disclosure_indicator import DisclosureIndicator, disclosure_spacer_icon
-from .setting_controls import SwitchCheckBox, SwitchIndicator
 from .ui_theme import CONTROL_GAP, ROW_GAP, SECTION_GAP, primary_button_styles, theme_colors, watch_theme
 
 COVER = QSize(176, 99)
@@ -927,7 +926,6 @@ class DesktopShell(QObject):
         self.recent_match_id = None
         self._notice_until = 0
         self._available_update = None
-        self._advanced_debug = None
         # Preserve all established widgets, callbacks and enabled-state rules.
         self.root = QWidget()
         self.root.setObjectName("desktopShell")
@@ -1427,7 +1425,7 @@ class DesktopShell(QObject):
         storage_layout.addWidget(self.storage_policy)
         right.addWidget(storage)
 
-        # Quick tools & setup card: Setup wizard (when available) + always-reachable Advanced Debug switch.
+        # The setup wizard is only available while disconnected.
         self.setup_card, setup_layout = card()
         setup_layout.setContentsMargins(22, 18, 22, 18)
         setup_layout.setSpacing(ROW_GAP)
@@ -1436,13 +1434,7 @@ class DesktopShell(QObject):
         setup_row.setContentsMargins(0, 0, 0, 0)
         setup_row.setSpacing(CONTROL_GAP)
         setup_row.addWidget(window.setup_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.debug_toggle = SwitchCheckBox("高级调试", self.setup_card)
-        self.debug_toggle.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.Fixed)
-        self.debug_toggle.setToolTip("显示识别详情与诊断表格；运行中也可切换，不影响预览、普通事件或紧急回退。")
-        self.debug_toggle.setAccessibleName("高级调试")
-        self._debug_switch = SwitchIndicator(self.debug_toggle)
-        self.debug_toggle.toggled.connect(self._on_debug_toggled)
-        setup_row.addWidget(self.debug_toggle, 1, Qt.AlignmentFlag.AlignVCenter)
+        setup_row.addStretch()
         setup_layout.addLayout(setup_row)
         right.addWidget(self.setup_card)
         right.addStretch()
@@ -1452,7 +1444,7 @@ class DesktopShell(QObject):
         self.columns.setSpacing(SECTION_GAP)
         body.addLayout(self.columns, 1)
 
-        # Recognition details disclosure stays reachable at the bottom of overview when Advanced Debug is enabled.
+        # A single disclosure controls the diagnostics and remembers its open state.
         details_btn = window.details_button
         details_btn.setProperty("role", "disclosure")
         details_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1469,18 +1461,12 @@ class DesktopShell(QObject):
         details_inner.setSpacing(0)
         details_inner.addWidget(self.details_indicator, 0, Qt.AlignmentFlag.AlignVCenter)
         details_inner.addStretch()
-        if details_btn.isCheckable():
-            details_btn.toggled.connect(self._sync_details_disclosure)
-        else:
-            details_btn.clicked.connect(lambda _checked=False: self._sync_details_disclosure(not window.details.isHidden()))
-        self._sync_details_disclosure(details_open, animate=False)
-        body.addWidget(details_btn, 0, Qt.AlignmentFlag.AlignLeft)
-        body.addWidget(window.details)
-
-        debug_signal = getattr(window, "advanced_debug_changed", None)
-        if debug_signal is not None:
-            debug_signal.connect(self._apply_advanced_debug)
-        self._apply_advanced_debug(bool(getattr(window.cfg, "advanced_debug", False)))
+        window.advanced_debug_changed.connect(self._sync_details_disclosure)
+        self._sync_details_disclosure(window.cfg.advanced_debug, animate=False)
+        diagnostics, diagnostics_layout = card()
+        diagnostics_layout.addWidget(details_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        diagnostics_layout.addWidget(window.details)
+        body.addWidget(diagnostics)
 
         scroll = QScrollArea()
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -1538,12 +1524,7 @@ class DesktopShell(QObject):
         self.corner.clear()
         self._cover_seq += 1
         self._cover_job = None
-        debug_signal = getattr(self.window, "advanced_debug_changed", None)
-        if debug_signal is not None:
-            try:
-                debug_signal.disconnect(self._apply_advanced_debug)
-            except (RuntimeError, TypeError):
-                pass
+        self.window.advanced_debug_changed.disconnect(self._sync_details_disclosure)
         try:
             self.window.events.cellClicked.disconnect(self._on_event_cell_clicked)
         except (RuntimeError, TypeError):
@@ -1589,19 +1570,6 @@ class DesktopShell(QObject):
             text = "  可用更新"
         if self.update_button.text() != text:
             self.update_button.setText(text)
-
-    def _on_debug_toggled(self, checked):
-        if self.window.set_advanced_debug(checked) is False:
-            self._apply_advanced_debug(bool(getattr(self.window.cfg, "advanced_debug", False)))
-
-    def _apply_advanced_debug(self, enabled):
-        enabled = bool(enabled)
-        self._advanced_debug = enabled
-        if self.debug_toggle.isChecked() != enabled:
-            with QSignalBlocker(self.debug_toggle):
-                self.debug_toggle.setChecked(enabled)
-        self._debug_switch.sync()
-        self.debug_toggle.update()
 
     def _library_safety(self):
         self.safety = QFrame()
@@ -1649,7 +1617,7 @@ class DesktopShell(QObject):
         btn = self.window.details_button
         if hasattr(btn, "setArrowType"):
             btn.setArrowType(Qt.ArrowType.NoArrow)
-        text = "收起识别详情" if opened else "查看识别详情"
+        text = "实时识别诊断"
         if btn.text() != text:
             btn.setText(text)
         btn.setAccessibleName(text)
@@ -1758,6 +1726,8 @@ class DesktopShell(QObject):
         elif index == 1:
             if self._review_page == 2 and not self._explicit_cast:
                 panel.set_review_location(*room.location())
+            if previous == 2 and panel.analyze_button.hasFocus():
+                panel.progress.setFocus(Qt.FocusReason.OtherFocusReason)
             self._review_page = 1
         self.library_notice.setVisible(index != 0)
         self.footer_spacer.setVisible(index == 0)
@@ -1926,10 +1896,6 @@ class DesktopShell(QObject):
         self.preview_card.setVisible(ready)
         if not ready:
             self.preview_toggle.setChecked(False)
-
-        current_debug = bool(getattr(w.cfg, "advanced_debug", False))
-        if current_debug != self._advanced_debug or self.debug_toggle.isChecked() != current_debug:
-            self._apply_advanced_debug(current_debug)
 
         directory = w.cfg.recording_directory or w.storage_panel.directory
         values = {
@@ -2343,13 +2309,13 @@ class DesktopShell(QObject):
         groups_count = len(w.replay_panel.groups)
         pending_saves = int(state.get("pending_saves", 0) or 0)
         if not w._ready:
-            self.chip_extra.set_state("识别模板 未校准", "warning", "dot")
+            self.chip_extra.set_state(w.recognition_status, "warning", "dot")
         elif connected and pending_saves > 0:
             self.chip_extra.set_state(f"待保存 {pending_saves} 段", "info", "dot")
         elif groups_count > 0:
             self.chip_extra.set_state(f"回放资料库已存 {groups_count} 局", "info", "check")
         else:
-            self.chip_extra.set_state("识别模板 已就绪", "info", "check")
+            self.chip_extra.set_state(w.recognition_status, "info", "check")
 
         if w._disconnect_requested:
             pill, pill_tone = "OBS 断开中…", "warning"
@@ -2368,7 +2334,7 @@ class DesktopShell(QObject):
         _set_property(self.restore, "standby", not running)
 
         w.setup_button.setVisible(not running or failed)
-        self.setup_card.setVisible(True)
+        self.setup_card.setVisible(not running or failed or not w.setup_hint.isHidden())
 
     def _storage_finished(self, result):
         key, used, free, total, generation = result
@@ -2604,8 +2570,6 @@ class DesktopShell(QObject):
         self.window.events.viewport().update()
         for chip in (self.chip_record, self.chip_buffer, self.chip_extra):
             chip.refresh_theme()
-        self._debug_switch.update()
-        self.debug_toggle.update()
         self.hero.update()
 
         self.window.setStyleSheet(f"""

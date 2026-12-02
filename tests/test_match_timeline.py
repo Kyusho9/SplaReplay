@@ -1,7 +1,8 @@
 """One match axis maps saved windows without seeking unrelated broadcast files."""
+import json
 import os
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -23,6 +24,83 @@ def entry(tmp_path, name, start, duration, kind="multikill", match="match"):
                 start+duration, start+duration+.2, start, start+duration,
                 str(tmp_path/f"{name}.mov"), duration)
     return ReplayEntry(clip, "整局录像" if kind == "full_match" else "连续击倒 · 识别 2 杀", {}, True, 0)
+
+
+def test_event_windows_use_saved_clip_bounds_then_configured_full_match_context(tmp_path):
+    from splatreplay.battle_room_data import _link_event_media
+    from splatreplay.config import Config
+
+    full = entry(tmp_path, "full", 100, 30, "full_match")
+    death = entry(tmp_path, "death", 108, 7, "death")
+    for item in (full, death):
+        item.path.touch()
+    events = [{"at": t, "kind": kind} for t, kind in [(1, "kill"), (10, "death"), (13, "kill"),
+                                                       (18, "death"), (29, "kill"), (31, "kill")]]
+    _link_event_media(events, MatchTimeline([full, death]), tmp_path,
+                      Config(highlight_pre_roll=3, death_pre_roll=5, post_roll=2))
+    assert [(e["mediaId"], e["previewMatchStartMs"], e["previewMatchEndMs"]) for e in events[:-1]] == [
+        ("full", 0, 3000), ("death", 8000, 15000), ("death", 8000, 15000),
+        ("full", 13000, 20000), ("full", 26000, 30000)]
+    assert "mediaId" not in events[-1]
+
+
+@pytest.mark.parametrize("sampled", [False, True])
+def test_room_reopens_one_manual_attribution_over_recognized_events(tmp_path, monkeypatch, sampled):
+    from splatreplay.battle_room_data import match_evidence, room_match
+    from splatreplay.clips import append_event
+    from splatreplay.match_history import HistoryScan
+    from splatreplay.replay_library import load_library
+    from splatreplay.vault_deaths import death_clip_categories
+
+    full = entry(tmp_path, "full", 99, 45, "full_match")
+    full.clip.source_epoch = "epoch"
+    full.path.write_bytes(b"recording")
+    death = entry(tmp_path, "death", 109, 8, "death")
+    death.clip.source_epoch = "epoch"
+    death.clip.death_times = death.clip.event_times = [112]
+    death.path.write_bytes(b"short recording")
+    known = entry(tmp_path, "known", 102, 7, "death")
+    known.clip.source_epoch = "epoch"
+    known.clip.death_times = known.clip.event_times = [108]
+    known.path.write_bytes(b"another recording")
+    (tmp_path / "clips.jsonl").write_text("".join(json.dumps(asdict(e.clip)) + "\n" for e in (full, known, death)))
+    scope = {"match_id": "match", "source_epoch": "epoch"}
+    append_event(tmp_path, "match_start", at=100, **scope)
+    for at, kind, count in [(105, "kill", 2), (108, "death", 1), (112, "death", 1)]:
+        append_event(tmp_path, "detection", observed_at=at, kind=kind, confidence=1, count=count, **scope)
+    recognized = {"players": [{"team": "enemy", "slot": 1, "name": "A"}],
+                  "events": [{"at": 5, "kind": "kill", "opponent": "enemy-1"},
+                             {"at": 5, "kind": "kill", "opponent": "enemy-2"},
+                             {"at": 8, "kind": "death", "opponent": "enemy-1"},
+                             {"at": 12, "kind": "death"}]}
+    if sampled:
+        game = tmp_path / "battle-samples" / "batch" / "match"
+        game.mkdir(parents=True)
+        (game / "encounters.json").write_text(json.dumps({**recognized, **scope, "first_observed_at": 100}))
+    else:
+        monkeypatch.setattr("splatreplay.battle_analysis.recorded_matchups", lambda *args: recognized)
+
+    def reopen(expected_category):
+        history = HistoryScan(tmp_path)
+        groups = load_library(tmp_path, history=history)
+        history.reconcile(groups)
+        report, _, _ = match_evidence(groups[0], history, tmp_path)
+        categories = death_clip_categories(groups[0], history, report)
+        assert categories["enemy-1"][0] == "被「A」击倒"
+        assert known.clip_id in categories["enemy-1"][1]
+        assert {k for k, (_, ids) in categories.items() if death.clip_id in ids} == {expected_category}
+        return room_match(groups[0], history, tmp_path)["events"]
+
+    original = reopen("unknown")
+    assert [e["opponent"] for e in original] == ["enemy-1", "enemy-2", "enemy-1", None]
+    for choice in ("enemy-4", "environment", "reset"):
+        append_event(tmp_path, "battle_attribution", encounter_key=original[-1]["attributionKey"], choice=choice, **scope)
+        events = reopen("unknown" if choice == "reset" else choice)
+        assert events[:-1] == original[:-1]
+        assert events[-1]["opponent"] == ("enemy-4" if choice == "enemy-4" else None)
+        assert events[-1]["environment"] == (choice == "environment")
+        assert events[-1]["manualAttribution"] == ("" if choice == "reset" else choice)
+    assert events == original
 
 
 @pytest.fixture
@@ -52,6 +130,68 @@ def test_full_match_is_default_and_cover_selection_only_highlights_it(rig):
     assert panel.progress.maximum() == 300_000
     assert panel.timeline.span(first).start_ms == 32_000
     assert requested == []
+
+
+def test_favorite_rescan_keeps_cards_multiselection_and_active_file(rig, tmp_path):
+    panel, full, first, second = rig
+    full.path.write_bytes(b"original")
+    saved = tmp_path / "favorite.mov"
+    saved.write_bytes(full.path.read_bytes())
+    panel._select_card(first.clip_id)
+    panel._select_card(second.clip_id, Qt.KeyboardModifier.ControlModifier)
+    cards = dict(panel._card_widgets)
+    source = panel.player.source()
+    favorite = replace(full, clip=replace(full.clip, path=str(saved)), favorite=True)
+    for _ in range(2):
+        panel._loaded(panel._generation, [MatchGroup("match", "测试比赛", 0, [favorite, first, second])])
+        assert panel._card_widgets == cards
+        assert cards[full.clip_id].heart.isChecked()
+        assert set(i.data(Qt.ItemDataRole.UserRole) for i in panel.cards.selectedItems()) == {first.clip_id, second.clip_id}
+        assert panel.player.source() == source
+    full.path.unlink()
+    panel._loaded(panel._generation, [MatchGroup("match", "测试比赛", 0, [favorite, first, second])])
+    assert panel.player.source().toLocalFile() == str(saved)
+
+
+def test_type_view_sections_count_filtered_clips_and_preserve_selection(rig):
+    panel, full, first, second = rig
+    panel.resize(1200, 800)
+    panel.show()
+    second.favorite = True
+    panel._select_card(first.clip_id)
+    panel._select_card(second.clip_id, Qt.KeyboardModifier.ControlModifier)
+    cards = dict(panel._card_widgets)
+    source = panel.player.source()
+    actions = {action.data(): action for action in panel.sort_actions.actions()}
+
+    def rows():
+        items = [panel.cards.item(i) for i in range(panel.cards.count())]
+        return [i.data(Qt.ItemDataRole.UserRole) or i.data(Qt.ItemDataRole.AccessibleTextRole) for i in items]
+
+    actions["type"].trigger()
+    assert rows() == ["整局录像，1 段", full.clip_id, "连续击倒，2 段", first.clip_id, second.clip_id]
+    assert panel._card_widgets == cards and panel.player.source() == source
+    assert {i.data(Qt.ItemDataRole.UserRole) for i in panel.cards.selectedItems()} == {first.clip_id, second.clip_id}
+    for header_row in (0, 2):
+        item = panel.cards.item(header_row)
+        assert not item.flags() & Qt.ItemFlag.ItemIsSelectable
+        heading = panel.cards.visualItemRect(item)
+        card = panel.cards.visualItemRect(panel.cards.item(header_row + 1))
+        gutter = panel.cards.verticalScrollBar().sizeHint().width()
+        assert 0 <= panel.cards.viewport().width() - heading.width() <= gutter
+        assert card.top() > heading.bottom() and card.left() == heading.left()
+    assert panel.cards.visualItemRect(panel.cards.item(3)).top() == panel.cards.visualItemRect(panel.cards.item(4)).top()
+    panel.cards.selectAll()
+    assert len(panel.cards.selectedItems()) == len(cards)
+    panel.library_filter.setCurrentIndex(panel.library_filter.findData("favorites"))
+    assert rows() == ["连续击倒，1 段", second.clip_id]
+    panel.cover_scale.setValue(90)
+    assert panel._card_widgets[second.clip_id].compact
+    assert rows() == ["连续击倒，1 段", second.clip_id]
+    actions["time"].trigger()
+    assert rows() == [second.clip_id]
+    panel.library_filter.setCurrentIndex(panel.library_filter.findData("all"))
+    assert rows() == [full.clip_id, first.clip_id, second.clip_id]
 
 
 def test_local_cover_preview_uses_persistent_monitor_and_protected_main_axis(rig):

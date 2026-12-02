@@ -321,7 +321,7 @@ def recorded_matchups(entry, records, start, directory, roster):
     import hashlib
     from itertools import groupby
     from .battle_attribution import journal_encounters
-    from .battle_player_art import enrich_player_art
+    from .battle_player_art import BADGE_VERSION, enrich_player_art
     from .battle_reading import has_label
     from .vision import BUILTIN_MODEL, open_adapter
 
@@ -334,17 +334,28 @@ def recorded_matchups(entry, records, start, directory, roster):
     token = json.dumps([clip.match_id, clip.source_epoch, str(path), stat.st_size, stat.st_mtime_ns,
                         clip.estimated_start, start, roster, encounters], ensure_ascii=False)
     cache = Path(directory) / "cache" / "equipment-v4" / (hashlib.sha256(token.encode()).hexdigest() + ".json")
+    saved = None
     try:
         saved = json.loads(cache.read_text(encoding="utf-8"))
-        if isinstance(saved.get("players"), list) and isinstance(saved.get("events"), list):
+        if not isinstance(saved.get("players"), list) or not isinstance(saved.get("events"), list):
+            saved = None
+        elif all(p.get("badgeRecognitionVersion") == BADGE_VERSION for p in saved["players"]):
             return saved
     except (OSError, ValueError, AttributeError):
-        pass
+        saved = None
+
+    def remember(result):
+        if result["players"]:
+            try:
+                _atomic_json(cache, result)
+            except OSError:
+                pass  # A read-only archive can still display the freshly read match.
+        return result
     movie = cv2.VideoCapture(str(path))
     try:
         fps = movie.get(cv2.CAP_PROP_FPS)
         if not movie.isOpened() or not fps > 0:
-            return {}
+            return saved or {}
         duration = movie.get(cv2.CAP_PROP_FRAME_COUNT) / fps
         def frames(times):
             for at in sorted(set(times)):
@@ -362,6 +373,17 @@ def recorded_matchups(entry, records, start, directory, roster):
                 opening.append((file, image))
                 if len(opening) == 8:
                     break
+        if saved is not None:
+            if not opening:
+                return saved
+            players = saved["players"]
+            lineup = opening_lineup(opening, players) if any(not p.get("lineup_slot") for p in players) else None
+            updated = enrich_player_art(players, opening, lineup=lineup, recognition=True)
+            # A missing observation must not erase a badge already read from this recording.
+            for row, old in zip(updated, players):
+                if not row["badgeEvidence"] and old.get("badgeEvidence"):
+                    row.update(old, badgeRecognitionVersion=BADGE_VERSION)
+            return remember({**saved, "players": updated})
         times = [e["observed_at"] - clip.estimated_start + dt for e in records
                  if e.get("kind") == "results_team" and isinstance(e.get("observed_at"), (float, int))
                  for dt in (0, .5, 1, 1.5, 2)]
@@ -398,13 +420,7 @@ def recorded_matchups(entry, records, start, directory, roster):
                             for e, pair in zip(group, pairs))
     finally:
         movie.release()
-    result = {"players": found, "events": enriched}
-    if found:
-        try:
-            _atomic_json(cache, result)
-        except OSError:
-            pass  # A read-only archive can still display the freshly read match.
-    return result
+    return remember({"players": found, "events": enriched})
 
 
 def analyze_match(batch, directory, raw, review, check, weapons, hud_reader=None, *, rate=None, window=8):

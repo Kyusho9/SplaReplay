@@ -192,3 +192,17 @@ def test_old_settings_do_not_opt_into_diagnostic_capture_or_hide_descriptions(tm
     assert not {"advanced_settings", "collect_battle_samples", "organize_obs_sources"} & json.loads(path.read_text()).keys()
     restored = Config.load(path)
     assert not restored.show_setting_descriptions and restored.battle_sample_debug
+
+
+def test_diagnostics_use_rules_from_the_loaded_model():
+    from splatreplay.monitor_presenter import calibration_coverage, score_rows
+    from splatreplay.vision import BUILTIN_MODEL, open_adapter
+
+    model = open_adapter(BUILTIN_MODEL)
+    assert model.ready
+    assert "塔楼、鱼虎、区域、蛤蜊、涂地" in calibration_coverage(model.rules)
+    scores = {"death_respawn_countdown/respawn_text_variants": .86, "kill_notifications": .73}
+    death, kill = score_rows(scores, model.rules, model.notification_config, learned=True)
+    assert "倒计时文字" in death[0] and death[1:3] == ["0.860", "0.500"]
+    assert kill[:3] == ["本人击倒通知", "0.730", "0.500"]
+    assert all("连续 2 帧" in row[3] for row in (death, kill))

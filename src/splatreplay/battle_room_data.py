@@ -6,8 +6,9 @@ from urllib.parse import urlsplit
 from .file_locks import lock_file, open_lock
 
 from .battle_scores import _scope_ids, backfill_recorded_scores, backfill_score_clock, needs_clock_backfill, score_chart_data
-from .battle_attribution import matchup_tags
+from .battle_attribution import annotated_encounters, matchup_tags
 from .battle_story import build_story, number, story_for_display
+from .config import Config
 from .match_timeline import MatchTimeline
 from .replay_library import encounter_media_order, thumbnail_cache_path
 
@@ -159,7 +160,7 @@ def _art_url(value):
     return path.as_uri() if path.is_absolute() and path.is_file() else None
 
 
-def _link_event_media(events, timeline, cache_dir):
+def _link_event_media(events, timeline, cache_dir, clip_settings):
     # Reading an existing preview never starts a decoder or creates a thumbnail.
     sources = []
     for span in timeline.spans:
@@ -188,8 +189,12 @@ def _link_event_media(events, timeline, cache_dir):
         offset = position - span.start_ms
         full = span.entry.clip.kind == "full_match"
         duration = span.end_ms - span.start_ms
-        start = max(0, offset - 2000) if full else 0
-        end = min(duration, offset + 1800) if full else duration
+        start, end = 0, duration
+        if full:
+            before = clip_settings.death_pre_roll if event["kind"] == "death" else clip_settings.highlight_pre_roll
+            start = max(0, offset - round(before * 1000))
+            # Include the event instant even when no post-roll was requested.
+            end = min(duration, offset + max(1, round(clip_settings.post_roll * 1000)))
         event.update(mediaId=span.entry.clip_id, mediaOffsetMs=offset, video=path.as_uri(),
                      mediaFullMatch=full, previewStartMs=start, previewEndMs=end,
                      previewMatchStartMs=span.start_ms + start, previewMatchEndMs=span.start_ms + end)
@@ -199,8 +204,8 @@ def _link_event_media(events, timeline, cache_dir):
              "fullMatch": span.entry.clip.kind == "full_match"} for span, _, _ in sources]
 
 
-def room_match(group, history, directory, *, window=8, artwork_pack=None):
-    """Build on a worker. The published report/scan passed here is immutable on the GUI thread."""
+def match_evidence(group, history, directory):
+    """Resolve the same source clock, players and encounters for both review pages on a worker."""
     mid = group.match_id
     report = dict(history.analyses.get(mid, {})) if history else {}
     records = [*history.events.get(mid, ()), *history.story_signals.get(mid, ())] if history else []
@@ -218,7 +223,6 @@ def room_match(group, history, directory, *, window=8, artwork_pack=None):
     zero = report.get("first_observed_at", start)
     if not number(zero):
         zero = min((t for t in clock_times if number(t)), default=timeline.origin)
-    game_dir = getattr(history, "analysis_dirs", {}).get(mid) if report else None
     if not report.get("players"):
         roster = next((r["players"] for r in reversed(records) if r.get("type") == "equipment_roster"
                        and isinstance(r.get("players"), list)), [])
@@ -226,24 +230,38 @@ def room_match(group, history, directory, *, window=8, artwork_pack=None):
             from .battle_analysis import recorded_matchups
             recorded = recorded_matchups(timeline.full, records, start, directory, roster)
             report["players"] = recorded.get("players", [])
-            if "events" not in report and "events" in recorded:
-                report["events"] = recorded["events"]
+            if "events" in recorded and ("events" not in report or report.get("journal_only_events")):
+                rows = recorded["events"]
+                choices = history.attributions.get(mid, {}).get(epoch, {})
+                report["events"] = list(annotated_encounters(rows, start, choices, records)) if choices else rows
         if not report.get("players") and roster:
             from .battle_analysis import bind_loadouts
             report["players"], _ = bind_loadouts(roster, {}, {})
+    report.update(match_id=mid, source_epoch=epoch, first_observed_at=zero)
+    return report, records, timeline
+
+
+def room_match(group, history, directory, *, window=8, artwork_pack=None, clip_settings=None):
+    mid = group.match_id
+    report, records, timeline = match_evidence(group, history, directory)
+    epoch, zero = report["source_epoch"], report["first_observed_at"]
+    game_dir = (getattr(history, "analysis_dirs", {}).get(mid)
+                if history and history.analyses.get(mid, {}).get("source_epoch") == epoch else None)
     if report.get("players"):
         from .battle_player_art import local_player_art
-        report["players"] = local_player_art(game_dir, report["players"], epoch, artwork_pack)
+        full = timeline.full
+        recording = full.path if full and full.clip.source_epoch == epoch else None
+        report["players"] = local_player_art(game_dir, report["players"], epoch, artwork_pack, recording=recording)
     # An archive may consist only of footage, with no event metadata. It still has a real clock.
-    scoped_report = {**report, "match_id": mid, "source_epoch": epoch, "first_observed_at": zero}
-    result = build_story(mid, records, scoped_report, window=window, wipes=report.get("wipes", ()), include_empty=True)
-    result = story_for_display(result, scoped_report.get("players", ()))
+    result = build_story(mid, records, report, window=window, wipes=report.get("wipes", ()), include_empty=True)
+    result = story_for_display(result, report.get("players", ()))
     delta = zero - timeline.origin if timeline.duration_ms else 0.
     _frame_evidence(result["events"], report, game_dir)
     for event in result["events"]:
         event["at"] = round(event["at"] + delta, 3)
     result["events"] = [e for e in result["events"] if e["at"] >= 0]
-    result["mediaRanges"] = _link_event_media(result["events"], timeline, directory / "cache" / "replay-thumbnails")
+    result["mediaRanges"] = _link_event_media(result["events"], timeline, directory / "cache" / "replay-thumbnails",
+                                              clip_settings or Config())
     result["duration"] = max(timeline.duration_ms / 1000., result["duration"] + delta, 1.)
     for lane in result["lanes"]:
         lane["weaponIcon"] = _art_url(lane.get("weaponIcon"))

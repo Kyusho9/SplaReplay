@@ -90,17 +90,17 @@
     return svg;
   }
 
-  function createKindIcon(kindType) {
-    if (kindType === 'kill') {
-      return createSvg([
-        { d: 'M8 2.2v11.6M2.2 8h11.6', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' },
-        { tag: 'circle', cx: '8', cy: '8', r: '2.2', fill: 'currentColor' }
-      ], 12);
-    }
-    if (kindType === 'death') {
-      return createSvg([
-        { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round' }
-      ], 12);
+  function splatIcon(kind, species) {
+    var icon = document.createElement('span');
+    var shape = species === 'squid' || species === 'octopus' ? species : (kind === 'death' ? 'octopus' : 'squid');
+    icon.className = 'kd-decal ' + shape;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+  }
+
+  function createKindIcon(kindType, species) {
+    if (kindType === 'kill' || kindType === 'death') {
+      return splatIcon(kindType, species);
     }
     if (kindType === 'wipe_enemy' || kindType === 'wipe_ally') {
       return createSvg([
@@ -991,9 +991,7 @@
         var formation = document.createElement('span');
         formation.className = 'kd-wing';
         for (var i = 0; i < count; i++) {
-          var decal = document.createElement('span');
-          decal.className = 'kd-decal ' + (species || 'unidentified');
-          formation.appendChild(decal);
+          formation.appendChild(splatIcon(side, species));
         }
         if (multiple > 1) {
           var multiplier = document.createElement('span');
@@ -1444,9 +1442,9 @@
 
     function renderScoreboard() {
       if (!dom.rankedScoreboard || !scoreTimeline || !scoreTimeline.ranked) return;
-      if (!window.CometScore || typeof window.CometScore.evaluateAt !== 'function') return;
+      if (!window.CometScore || typeof window.CometScore.displayAt !== 'function') return;
 
-      var ev = window.CometScore.evaluateAt(scoreTimeline, state.time);
+      var ev = window.CometScore.displayAt(scoreTimeline, state.time);
       if (!ev || !ev.ranked) {
         dom.rankedScoreboard.hidden = true;
         return;
@@ -1457,7 +1455,7 @@
       var allyPenKey = (ev.allyPenaltyState || 'na') + ':' + (ev.allyPenalty === null ? 'n' : String(ev.allyPenalty));
       var enemyPenKey = (ev.enemyPenaltyState || 'na') + ':' + (ev.enemyPenalty === null ? 'n' : String(ev.enemyPenalty));
       var key = [!!ev.allyEstimated, !!ev.enemyEstimated, !!ev.allyPenaltyEstimated, !!ev.enemyPenaltyEstimated,
-        ev.status, allyKey, enemyKey, allyPenKey, enemyPenKey].join('|');
+        !!ev.allyHeld, !!ev.enemyHeld, ev.status, allyKey, enemyKey, allyPenKey, enemyPenKey].join('|');
       if (rendered.scoreKey === key) return;
       rendered.scoreKey = key;
 
@@ -1466,12 +1464,14 @@
 
       var allyDesc = describeScoreSide('我方', ev.ally, ev.allyPenalty, ev.allyPenaltyState, isStale);
       var enemyDesc = describeScoreSide('对方', ev.enemy, ev.enemyPenalty, ev.enemyPenaltyState, isStale);
+      if (ev.allyHeld) allyDesc += '（沿用上次读数）';
+      if (ev.enemyHeld) enemyDesc += '（沿用上次读数）';
       if (ev.allyEstimated) allyDesc += '（主计数取前后读数的中值）';
       if (ev.enemyEstimated) enemyDesc += '（主计数取前后读数的中值）';
       if (ev.allyPenaltyEstimated) allyDesc += '（罚分由相邻录像读数估算）';
       if (ev.enemyPenaltyEstimated) enemyDesc += '（罚分由相邻录像读数估算）';
-      if (dom.scoreAllyCount) dom.scoreAllyCount.toggleAttribute('data-estimated', !!ev.allyEstimated);
-      if (dom.scoreEnemyCount) dom.scoreEnemyCount.toggleAttribute('data-estimated', !!ev.enemyEstimated);
+      if (dom.scoreAllyCount) dom.scoreAllyCount.toggleAttribute('data-estimated', !!ev.allyEstimated || !!ev.allyHeld);
+      if (dom.scoreEnemyCount) dom.scoreEnemyCount.toggleAttribute('data-estimated', !!ev.enemyEstimated || !!ev.enemyHeld);
       var boardSummary = (scoreTimeline.modeFullLabel || '真格') + '实时剩余计数：' + allyDesc + '；' + enemyDesc;
       dom.rankedScoreboard.setAttribute('aria-label', boardSummary);
       dom.rankedScoreboard.title = boardSummary;
@@ -1564,6 +1564,7 @@
 
       syncWindowBracketUI();
       renderScoreboard();
+      syncInspectorAtPlayhead();
 
       var phIdx = computePlayheadEventIndex(state.time);
       if (phIdx !== rendered.playheadEventIndex) {
@@ -1771,40 +1772,38 @@
           tickItem.el.classList.toggle('is-selected', isSelTick);
         }
 
-        syncInspector(ev, activeGroup);
+        syncInspectorAtPlayhead();
       }
     }
 
-    function syncInspector(ev, group) {
-      if (!ev) {
-        rendered.groupKey = null;
-        var focusedOpp = state.focus && laneById.has(state.focus) ? laneById.get(state.focus) : null;
-        if (focusedOpp) {
-          dom.encounterLabel.textContent = (focusedOpp.label || state.focus) + ' · 0 条直接交锋';
-          dom.detailKind.textContent = '无匹配事件';
-          dom.detailLabel.textContent = '本局与 ' + (focusedOpp.label || state.focus) + ' 未产生直接击倒或被击倒记录。';
-        } else {
-          dom.encounterLabel.textContent = '暂无事件记录';
-          dom.detailKind.textContent = '无选中事件';
-          dom.detailLabel.textContent = '本局没有可展示的交互事件。';
+    function syncInspectorAtPlayhead() {
+      const position = Math.round(state.time * 1000);
+      const coversCursor = event => event.mediaId && event.previewMatchStartMs >= 0 &&
+        event.previewMatchStartMs <= position && position < event.previewMatchEndMs;
+      let ev = null;
+      let distance = Infinity;
+      for (const candidate of getEligibleEvents(state.focus)) {
+        if (!coversCursor(candidate)) continue;
+        const gap = Math.abs(position - Math.round(candidate.at * 1000));
+        if (gap < distance || (gap === distance && candidate.index === state.selected)) {
+          ev = candidate;
+          distance = gap;
         }
-        dom.encounterSpan.textContent = '';
-        dom.encounterFlags.textContent = '';
-        dom.encounterNote.hidden = true;
-        dom.encounterNote.textContent = '';
-        dom.encounterEvents.textContent = '';
+      }
+      if (!ev) {
+        if (dom.inspectorSection.hidden) return;
+        dom.inspectorSection.hidden = true;
+        rendered.groupKey = null;
         encounterEventPills = [];
-        dom.detailTime.textContent = '--:--.-';
-        dom.detailKind.setAttribute('data-slot', 'neutral');
-        dom.detailTags.textContent = '';
-        dom.detailAttribution.textContent = '';
         syncMedia(null);
         return;
       }
 
-      /* 段落摘要与同段落事件列（按聚焦严格过滤，绝不混入其他对手的统计、高光或按钮） */
-      var groupEvents = getFilteredGroupEvents(ev, group, state.focus);
-      var groupKey = (state.focus || 'all') + '|' + (group ? 'g:' + group.id : 'e:' + ev.index);
+      const groupEvents = getFilteredGroupEvents(ev, getGroupFor(ev.index), state.focus).filter(coversCursor);
+      const groupKey = groupEvents.map(item => item.index).join(',');
+      if (rendered.groupKey === groupKey && rendered.inspectedEvent === ev.index) return;
+      rendered.inspectedEvent = ev.index;
+      dom.inspectorSection.hidden = false;
 
       if (rendered.groupKey !== groupKey) {
         rendered.groupKey = groupKey;
@@ -1888,7 +1887,7 @@
           pill.setAttribute('data-action', 'select-event');
           pill.setAttribute('data-event', String(itemEv.index));
           pill.setAttribute('data-slot', itemSlot);
-          pill.setAttribute('aria-pressed', itemEv.index === state.selected ? 'true' : 'false');
+          pill.setAttribute('aria-pressed', itemEv.index === ev.index ? 'true' : 'false');
 
           var pTime = document.createElement('span');
           pTime.className = 'event-pill-time';
@@ -1897,7 +1896,7 @@
 
           var pIcon = document.createElement('span');
           pIcon.className = 'event-pill-kind';
-          pIcon.appendChild(createKindIcon(itemKind));
+          pIcon.appendChild(createKindIcon(itemKind, itemKind === 'death' ? selfLane.species : itemOpp?.species));
           pill.appendChild(pIcon);
 
           var pTarget = document.createElement('span');
@@ -1924,7 +1923,7 @@
         /* 仅切换选中高亮，不重建按钮 */
         for (var pi = 0; pi < encounterEventPills.length; pi++) {
           var ep = encounterEventPills[pi];
-          ep.el.setAttribute('aria-pressed', ep.eventIndex === state.selected ? 'true' : 'false');
+          ep.el.setAttribute('aria-pressed', ep.eventIndex === ev.index ? 'true' : 'false');
         }
       }
 
@@ -1936,7 +1935,7 @@
       dom.detailTime.textContent = formatTime(ev.at, true);
       dom.detailKind.textContent = '';
       dom.detailKind.setAttribute('data-slot', detailSlot);
-      dom.detailKind.appendChild(createKindIcon(kindType));
+      dom.detailKind.appendChild(createKindIcon(kindType, kindType === 'death' ? selfLane.species : realOpp?.species));
       var kindText = document.createElement('span');
       kindText.textContent = kindDisplayLabel(kindType, ev);
       dom.detailKind.appendChild(kindText);
@@ -2023,7 +2022,8 @@
       }),
       onRequestFrame: ev => withEvidence('requestStill', ev),
       onFrameAction: (ev, action, kind) => withEvidence('stillAction', ev, action, kind),
-      onLibrary: ev => openEventMedia(ev.index)
+      onInspect: () => { if (state.playing) pause(); },
+      onLibrary: (ev, rect, stillKind) => openEventMedia(ev.index, {rect, stillKind})
     });
     function syncMedia(ev) {
       evidence.sync(ev, model.opponents, ev ? formatTime(ev.at, true) + ' · ' + ev.label : '');
@@ -2372,9 +2372,8 @@
       scheduleRender();
     }
 
-    function prepareMediaReturn(positionMs, mediaId, isWholeMatch, pointer) {
-      if (!Number.isFinite(positionMs) || !dom.stageHost || !stageMedia) return null;
-      setPositionMs(positionMs);
+    function prepareMediaReturn(mediaId, isWholeMatch, pointer) {
+      if (!dom.stageHost || !stageMedia) return null;
 
       var ev = window.CometHoverMotion.findReturnEvent(model.events, mediaId, Math.round(state.time * 1000),
         function (event) {return isEventEligible(event, state.focus);}, lastOpenedSourceIndex, isWholeMatch === true);
@@ -2832,10 +2831,7 @@
       var modalOpen = Boolean(dom.mediaModal && !dom.mediaModal.hidden);
 
       if (e.key === 'Escape') {
-        if (modalOpen) {
-          evidence.dismiss();
-          return;
-        }
+        if (modalOpen) return;  // The dialog handles Escape and restores focus to the photograph.
         if (state.focus !== null) {
           setFocus(null);
         }
@@ -2852,7 +2848,7 @@
       if (e.code === 'Space' || e.key === ' ') {
         if (tag === 'A' || tag === 'BUTTON' || tag === 'SUMMARY') return;
         e.preventDefault();
-        togglePlay();
+        if (!e.repeat) togglePlay();
         return;
       }
 

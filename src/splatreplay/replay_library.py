@@ -19,6 +19,19 @@ from .clips import (Aggregator, CAPTURE_FRAME_TOLERANCE, Clip, FULL_MATCH_MAX_DU
 from .storage import StorageError, read_archive_index, _matches
 
 
+CLIP_TYPE_LABELS = {
+    "full_match": "整局录像",
+    "manual": "手动记录",
+    "multikill": "连续击倒",
+    "multikill_death": "连杀后阵亡",
+    "kill": "击倒片段",
+    "kill_death": "击倒后阵亡",
+    "trade": "一换一",
+    "death": "阵亡片段",
+    "other": "其他片段",
+}
+
+
 @dataclass
 class ReplayEntry:
     clip: Clip
@@ -52,6 +65,23 @@ class ReplayEntry:
     @property
     def duration_ms(self) -> int:
         return max(0, round(self.clip.duration * 1000))
+
+    @property
+    def section_kind(self) -> str:
+        if self.clip.kind == "full_match":
+            return "full_match"
+        if self.manual or self.clip.kind == "manual":
+            return "manual"
+        kind = self.event_summary.get("result_kind")
+        if isinstance(kind, str) and kind in CLIP_TYPE_LABELS:
+            return kind
+        # Older favorites retain the generated title even if the original journal is gone.
+        heading = self.title.partition(" · ")[0]
+        if heading == "已保存片段":
+            return "other"
+        fallback = self.timeline_kind
+        return next((key for key, label in CLIP_TYPE_LABELS.items() if label == heading),
+                    fallback if fallback in CLIP_TYPE_LABELS else "other")
 
     @property
     def timeline_kind(self) -> str:
@@ -178,19 +208,20 @@ def _describe(clip: Clip, events: list[dict], window: float) -> tuple[str, dict]
         previous = at
     after = bool(deaths and burst_end is not None and deaths[-1] >= burst_end-TRADE_CONFIRM_SECONDS)
     if burst_count >= 2 and after:
-        heading = "连杀后阵亡"
+        result_kind = "multikill_death"
     elif is_trade(clip):
-        heading = "一换一"
+        result_kind = "trade"
     elif kills and deaths and deaths[-1] >= kills[0]:
-        heading = "击倒后阵亡"
+        result_kind = "kill_death"
     elif burst_count >= 2:
-        heading = "连续击倒"
+        result_kind = "multikill"
     elif kills:
-        heading = "击倒片段"
+        result_kind = "kill"
     elif deaths:
-        heading = "阵亡片段"
+        result_kind = "death"
     else:
-        heading = "已保存片段"
+        result_kind = "other"
+    heading = CLIP_TYPE_LABELS[result_kind] if result_kind != "other" else "已保存片段"
     counts = []
     if kills:
         counts.append(f"{len(kills)} 杀")
@@ -201,7 +232,7 @@ def _describe(clip: Clip, events: list[dict], window: float) -> tuple[str, dict]
         title = "整局录像" + ("（中途结束）" if clip.reason else "")
         if counts:
             title += " · 识别 " + " / ".join(counts)
-    return title, {"kill_count": len(kills), "death_count": len(deaths), "multikill_count": burst_count,
+    return title, {"result_kind": result_kind, "kill_count": len(kills), "death_count": len(deaths), "multikill_count": burst_count,
                    "uncertain_count": uncertain, "basis": "片段时间范围内的确定事件及已保存候选",
                    "window_seconds": window}
 

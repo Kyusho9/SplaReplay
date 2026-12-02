@@ -94,12 +94,18 @@ class EventStill(QObject):
         self.wanted = self.cache_key = None
         self.image, self.url = QImage(), ""
 
-    def action(self, event, mid, action, kind, parent):
-        if kind not in ("frame", "cover") or action not in ("save", "copy"):
-            return "图片操作无效。"
+    def image_for(self, event, kind):
+        if kind not in ("frame", "cover"):
+            return QImage()
         image = local_image(event.get(kind))
         if image.isNull() and kind == "frame" and self.cache_key is not None and self.key(event) == self.cache_key:
             image = self.image
+        return image
+
+    def action(self, event, mid, action, kind, parent):
+        if kind not in ("frame", "cover") or action not in ("save", "copy"):
+            return "图片操作无效。"
+        image = self.image_for(event, kind)
         if image.isNull():
             return "这张图片已不可用，请重新选择事件。"
         if action == "copy":
