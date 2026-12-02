@@ -992,7 +992,7 @@ class DesktopShell(QObject):
         self.update_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.update_button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.update_button.installEventFilter(self)
-        self.update_button.clicked.connect(self._open_about)
+        self.update_button.clicked.connect(window.open_about)
         self.update_button.hide()
         self.nav_layout.addWidget(self.update_button)
         settings = window.settings_button
@@ -1541,7 +1541,7 @@ class DesktopShell(QObject):
         cleaned = str(version).strip() if version is not None else ""
         self._available_update = cleaned or None
         if self._available_update:
-            self.update_button.setToolTip(f"下载并安装 {self._available_update}")
+            self.update_button.setToolTip(f"查看 {self._available_update} 的更新内容")
             self.update_button.setAccessibleName(f"可用更新 {self._available_update}")
             self._sync_compact_navigation()
             self.update_button.show()
@@ -1549,11 +1549,6 @@ class DesktopShell(QObject):
             self.update_button.setToolTip("")
             self.update_button.setAccessibleName("可用更新")
             self.update_button.hide()
-
-    def _open_about(self):
-        self.window.open_about()
-        if self.window.settings_dialog.isVisible():
-            self.window.updates.install()
 
     def _sync_compact_navigation(self):
         width = self.window.width()
