@@ -20,6 +20,33 @@ from splatreplay import updates
 from splatreplay.update_delta import BASE_WHEEL, write_delta
 
 
+def test_about_shows_installed_notes_and_expandable_history(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QLabel
+    from splatreplay import __version__
+    from splatreplay.settings_design import Disclosure, _release_history_card
+
+    app = QApplication.instance() or QApplication([])
+    card = _release_history_card()
+    card.show()
+    try:
+        app.processEvents()
+        current = card.layout().itemAt(0).widget()
+        notes = card.layout().itemAt(1).widget()
+        assert isinstance(current, QLabel) and current.text() == f"当前版本 · {__version__}"
+        assert notes.isVisible() and notes.text().strip()
+        history = card.findChildren(Disclosure)
+        titles = [row.title for row in history]
+        assert titles.index("历史版本 · 0.1.0b2") < titles.index("历史版本 · 0.1.0b1")
+        previous = next(row for row in history if "0.1.0b2" in row.title)
+        assert not previous.content.isVisible()
+        previous.button.click()
+        assert previous.content.isVisible() and "比分" in previous.content.text()
+        assert notes.isVisible()
+    finally:
+        card.close()
+
+
 def make_wheel(directory, version, *, package_version=None, python=">=3.12", unchanged=b""):
     """Small installable wheels, with the real updater running from the test venv."""
     info = f"splatreplay-{version}.dist-info"
