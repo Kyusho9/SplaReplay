@@ -4,7 +4,7 @@ SplaReplay 是为简体中文《斯普拉遁 3》制作的本地 OBS 回放助�
 
 ## 快速使用
 
-从 [GitHub Releases](https://github.com/Kyusho9/SplaReplay/releases) 下载对应平台的内测包。使用自动回放请安装 OBS Studio 28.0 或更新版本。
+从 [GitHub Releases](https://github.com/Kyusho9/SplaReplay/releases) 下载对应平台的安装包。常规修复使用 0.1.1、0.1.2 这样的版本号，需要先验证效果的功能使用 Beta 版本。使用自动回放请安装 OBS Studio 28.0 或更新版本。
 
 **Windows 10/11 x64（首轮实机内测）**
 

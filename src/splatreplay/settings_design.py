@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
+from packaging.version import Version
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
@@ -584,6 +585,30 @@ def group(title):
     layout.setSpacing(ROW_GAP)
     layout.setContentsMargins(*CARD_PADDING)
     return widget, layout
+
+
+def _release_history_card():
+    card, layout = group("更新日志")
+    directory = Path(__file__).with_name("assets") / "release_notes"
+    installed = Version(__version__)
+    files = sorted(directory.glob("*.txt"), key=lambda path: Version(path.stem), reverse=True)
+    for path in files:
+        version = Version(path.stem)
+        if version > installed:
+            continue
+        entries = path.read_text(encoding="utf-8").splitlines()
+        body = QLabel("\n".join("• " + line.removeprefix("- ") for line in entries if line.strip()))
+        body.setTextFormat(Qt.TextFormat.PlainText)
+        body.setWordWrap(True)
+        body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        if version == installed:
+            heading = QLabel(f"当前版本 · {version}")
+            heading.setProperty("role", "fieldLabel")
+            layout.addWidget(heading)
+            layout.addWidget(body)
+        else:
+            layout.addWidget(Disclosure(f"历史版本 · {version}", body))
+    return card
 
 
 def form():
@@ -1439,16 +1464,6 @@ def build_settings(owner, layout, parts):
     version_row.addWidget(pages.update_action)
     about_update_layout.addLayout(version_row)
 
-    notes_file = Path(__file__).with_name("assets") / "release_notes" / f"{__version__}.txt"
-    if notes_file.is_file():
-        notes_heading = QLabel("本版更新")
-        notes_heading.setProperty("role", "fieldLabel")
-        about_update_layout.addWidget(notes_heading)
-        for line in notes_file.read_text(encoding="utf-8").splitlines():
-            entry = QLabel(line)
-            entry.setWordWrap(True)
-            entry.setProperty("role", "hint")
-            about_update_layout.addWidget(entry)
     update_detail = QLabel()
     update_detail.setWordWrap(True)
     update_detail.setProperty("role", "hint")
@@ -1464,7 +1479,7 @@ def build_settings(owner, layout, parts):
     pages.update_progress.setAccessibleName("更新进度")
     pages.update_progress.hide()
     about_update_layout.addWidget(pages.update_progress)
-    pages.page("关于", "", about_brand_card, about_update_card)
+    pages.page("关于", "", about_brand_card, about_update_card, _release_history_card())
     pages.about_index = pages.tabs.count() - 1
 
     # Reveal only controls relevant to the selected option; values are never reset.
