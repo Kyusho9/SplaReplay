@@ -54,19 +54,15 @@ EVIDENCE_LABELS = {
 }
 
 
-def calibration_coverage(profile: Mapping | None) -> str:
-    """Describe installed intro evidence, without claiming accuracy for unseen modes."""
-    rules = (profile or {}).get("rules", [])
+def calibration_coverage(rules) -> str:
+    """Describe the intro rules actually loaded by either recognition backend."""
     names = {rule.get("name") for rule in rules if isinstance(rule, Mapping)
              and rule.get("kind") == "match_intro"}
     known = {"match_intro_ranked_rule": "塔楼", "match_intro_rainmaker_rule": "鱼虎",
              "match_intro_zones_rule": "区域", "match_intro_clam_rule": "蛤蜊",
              "match_intro_turf_rule": "涂地"}
     installed = [label for name, label in known.items() if name in names]
-    missing = [label for name, label in known.items() if name not in names]
-    return ("已有开场模板：" + ("、".join(installed) or "暂无已识别的模式模板") + "。"
-            + ("待补素材验证：" + "、".join(missing) + "。" if missing else "")
-            + "死亡、击倒通知与结算识别另使用通用模板；有模板不等于已覆盖所有地图和画面。")
+    return "可识别的开场模式　" + "、".join(installed) if installed else "尚未载入可用的开场规则。"
 
 
 def _number(value):
@@ -78,33 +74,30 @@ def _chinese(value):
     return value.strip() if isinstance(value, str) and re.search(r"[\u3400-\u9fff]", value) else ""
 
 
-def score_rows(scores: Mapping, profile: Mapping | None = None) -> list[list[str]]:
-    """Return [item, result, explanation] with calibrated thresholds when known.
-
-    Profile rule/evidence ``label`` and ``description`` are optional Chinese
-    display metadata. Missing metadata never exposes internal English IDs.
-    """
-    profile = profile or {}
-    rules = {r.get("name"): r for r in profile.get("rules", []) if isinstance(r, Mapping)}
+def score_rows(scores: Mapping, rules, notification, *, learned: bool) -> list[list[str]]:
+    """Present live scores alongside the thresholds and confirmation rules used to detect events."""
+    rules = {r["name"]: r for r in rules}
     rows = []
     for key, value in scores.items():
         number = _number(value)
         if number is None:
             continue
         if key == "kill_notifications_visible":
-            rows.append(["本人击倒通知区", "已确认" if number >= 1 else "未确认",
-                         "确认本人通知区域可见；地图、结算等遮挡时暂停统计，避免重复计数。"])
+            rows.append(["本人击倒通知区", "可见" if number >= 1 else "未确认", "—",
+                         "地图或结算画面遮住通知区时暂停统计。"])
             continue
         if key == "kill_notifications":
             title, description = "本人击倒通知", "检测本人新增的击倒通知；需确认通知是新出现的，才会计入击倒次数。"
-            threshold = (profile.get("kill_notifications") or {}).get("threshold")
+            # The learned anchor displays sigmoid(4 * peak), with detections at peak >= 0.
+            threshold = .5 if learned else (notification or {}).get("threshold")
+            confirm = (notification or {}).get("confirm_frames")
         else:
             rule_name, _, evidence_name = str(key).partition("/")
             rule = rules.get(rule_name, {})
             evidence = next((e for index, e in enumerate(rule.get("evidence", []))
                              if isinstance(e, Mapping) and str(e.get("name", index)) == evidence_name), {})
             fallback = KIND_LABELS.get(rule.get("kind"), "其他画面特征")
-            title, description = RULES.get(rule_name, (fallback, "用于识别画面中的一个特征，分数越高表示越接近已校准的样本。"))
+            title, description = RULES.get(rule_name, (fallback, "用于判断当前画面中的事件。"))
             title = _chinese(rule.get("label")) or title
             description = _chinese(evidence.get("description")) or _chinese(rule.get("description")) or description
             label = _chinese(evidence.get("label")) or EVIDENCE_LABELS.get(evidence_name)
@@ -112,9 +105,11 @@ def score_rows(scores: Mapping, profile: Mapping | None = None) -> list[list[str
             if evidence_name:
                 title += " · " + (label or "辅助特征")
             threshold = evidence.get("threshold")
-        if (limit := _number(threshold)) is not None:
-            description += f" 参考门槛：{limit:.3f}。"
-        rows.append([title, f"{number:.3f}", description])
+            confirm = rule.get("confirm_frames", 2)
+        limit = _number(threshold)
+        if confirm:
+            description += f" 连续 {confirm} 帧确认。"
+        rows.append([title, f"{number:.3f}", f"{limit:.3f}" if limit is not None else "—", description])
     return rows
 
 

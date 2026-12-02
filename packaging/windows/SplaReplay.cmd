@@ -9,7 +9,7 @@ if not exist "%APPPY%" (
 )
 "%APPPY%" -c "from importlib.metadata import version; version('splatreplay')" >nul 2>&1
 if errorlevel 1 (
-    "%APPPY%" -m pip install "%~dp0splatreplay-0.1.0b1-py3-none-any.whl"
+    "%APPPY%" -m pip install "%~dp0splatreplay-0.1.0b2-py3-none-any.whl"
     if errorlevel 1 goto failed
 )
 "%APPPY%" -m splatreplay.cli --config "%APPDIR%\config\local.json" gui

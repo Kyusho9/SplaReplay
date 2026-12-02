@@ -1457,6 +1457,8 @@ html[data-theme="light"] .kd-stencils { color: color-mix(in srgb, var(--decal) 6
   align-items: center;
 }
 .kd-decal {
+  display: inline-block;
+  flex: none;
   width: 15px;
   height: 16px;
   background: currentColor;
@@ -1469,13 +1471,6 @@ html[data-theme="light"] .kd-stencils { color: color-mix(in srgb, var(--decal) 6
 }
 .kd-decal.octopus {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1C6.1 1 2.5 5.3 2.5 11.2c0 3.1 1.4 5 3.2 6.6-.4 1.9-1.2 2.6-2.1 2.6.9 2.8 4.6 2.4 6.2-1 .8 4.6 4.2 4.6 5.4.2 1.6 3.4 4.9 3.7 6.2 1.1-1.5.1-2.4-.9-2.8-3.3 1.8-1.7 2.9-4.1 2.9-6.5C21.5 5.5 17.7 1 12 1Z'/%3E%3C/svg%3E");
-}
-.kd-decal.unidentified {
-  width: 6px;
-  height: 6px;
-  align-self: center;
-  margin: 0 2px;
-  border-radius: 50%;
 }
 .kd-multiplier {
   margin-left: 2px;

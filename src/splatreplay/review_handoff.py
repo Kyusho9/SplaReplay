@@ -295,7 +295,7 @@ class ReviewHandoff(QObject):
                 continue
         return QImage()
 
-    def open_card(self, mid, generation, index, token, offset, rect):
+    def open_card(self, mid, generation, index, token, offset, rect, *, still_kind=None):
         if not self._valid_room(mid, generation):
             return False
         source = self._web_rect(rect)
@@ -318,7 +318,10 @@ class ReviewHandoff(QObject):
                 return False
             event, entry = found
             # Use the offset of the picture actually painted, including after loop wraparound.
-            if not (current or seeded) or not event["previewStartMs"] <= offset < event["previewEndMs"]:
+            if still_kind is not None:
+                offset = event["mediaOffsetMs"]
+                frame = self.room.stills.image_for(event, still_kind)
+            elif not (current or seeded) or not event["previewStartMs"] <= offset < event["previewEndMs"]:
                 offset = event["mediaOffsetMs"]
                 if frame is None and source.isValid():
                     poster = self._load_event_image(event)
@@ -341,7 +344,7 @@ class ReviewHandoff(QObject):
         self.room.position_ms = panel.timeline.global_position(entry, offset)
 
         first, last = panel._local_bounds()
-        should_play = panel.preview_clip_id == entry.clip_id and first <= self.room.position_ms < last
+        should_play = still_kind is None and panel.preview_clip_id == entry.clip_id and first <= self.room.position_ms < last
         self._pending_play = should_play
         if should_play:
             panel.local_sound.set_transition_gain(0.0)
@@ -449,8 +452,9 @@ class ReviewHandoff(QObject):
         if source.isValid():
             self.motion.begin(source, None if image.isNull() else image)
             self.motion.cover_video_surface(self.panel.video)
+        playing = panel.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
         self._start_tail()
-        self.shell._analysis_target = (entry.match_id, position)
+        self.shell._analysis_target = (entry.match_id, position, playing)
         self.tabs.setCurrentWidget(self.room)
         self._settle_widget_layout(self.tabs)
         self._settle_widget_layout(self.room)
@@ -473,7 +477,7 @@ class ReviewHandoff(QObject):
         local_pointer = room.web.mapFromGlobal(QCursor.pos())
         zoom = room.web.zoomFactor()
         pointer = json.dumps({"x": local_pointer.x() / zoom, "y": local_pointer.y() / zoom})
-        script = f"JSON.stringify(window.CometUI?.prepareMediaReturn?.({position},{source},{full},{pointer}) ?? null)"
+        script = f"JSON.stringify(window.CometUI?.prepareMediaReturn?.({source},{full},{pointer}) ?? null)"
 
         def prepared(value):
             if self._closed or self._serial != serial or self._direction != "analysis":

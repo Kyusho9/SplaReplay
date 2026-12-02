@@ -1210,6 +1210,24 @@
     return reading;
   }
 
+  // A gap in recognition can keep the last observed count on screen. Look it up
+  // on the match clock so seeking backwards never carries a future reading.
+  function displayAt(timeline, time) {
+    const reading = evaluateAt(timeline, time);
+    if (!reading || !timeline.countReadings || !Number.isFinite(time)) return reading;
+    for (const side of ['ally', 'enemy']) {
+      if (reading[side] !== null) continue;
+      const points = timeline.countReadings[side];
+      const last = lastSampleIndex(points, time);
+      if (last < 0) continue;
+      reading[side] = points[last][side];
+      reading[side + 'Held'] = true;
+      reading.status = 'valid';
+      reading.hasAnyCount = true;
+    }
+    return reading;
+  }
+
   function observedAt(timeline, cursorSec, found) {
     if (!timeline || !timeline.ranked) return null;
     var samples = timeline.samples;
@@ -2737,7 +2755,6 @@
 
     var m = resolvePocketMetrics(ctx, pocket, allyStr, allyPenStr, enemyStr, enemyPenStr);
 
-    // Self trajectory hue on ally side; cool slate daylight / starlight ink on enemy side
     var allyColor = (theme && theme.lanes && theme.lanes[0] && theme.lanes[0].main)
       ? theme.lanes[0].main
       : (dark ? '#f6c453' : '#b87d0a');
@@ -2764,8 +2781,8 @@
       ? resolvePocketMetrics(ctx, pocket, prevAllyStr, prevAllyPenStr, prevEnemyStr, prevEnemyPenStr)
       : m;
 
-    var allyChanged = hasCrossfade && (allyStr !== prevAllyStr || allyPenStr !== prevAllyPenStr);
-    var enemyChanged = hasCrossfade && (enemyStr !== prevEnemyStr || enemyPenStr !== prevEnemyPenStr);
+    var allyChanged = hasCrossfade && prevEval.ally !== null && (allyStr !== prevAllyStr || allyPenStr !== prevAllyPenStr);
+    var enemyChanged = hasCrossfade && prevEval.enemy !== null && (enemyStr !== prevEnemyStr || enemyPenStr !== prevEnemyPenStr);
 
     // 1. Ally count + subordinate penalty (left of separator, self lane hue)
     var allyNumX = sepX - sepHalf - m.allyTotalW;
@@ -2807,7 +2824,7 @@
     ctx.textAlign = 'center';
     ctx.fillText(':', sepX, sepBaselineY);
 
-    // 3. Enemy count + subordinate penalty (right of separator, cool neutral ink)
+    // 3. Enemy count + subordinate penalty (right of separator)
     var enemyNumX = sepX + sepHalf;
     if (enemyChanged && fadeOld > 0.01) {
       var prevEnemyNumX = sepX + (pm.sepW * 0.5 + pm.sepPad);
@@ -2891,8 +2908,16 @@
       visible.push(vp);
     }
 
-    var ownerIdx = resolvePocketOwnership(visible, headX);
-    var liveEval = evaluateAt(timeline, state.time);
+    const inside = visible.filter(p => p.cx - p.width / 2 >= plotBounds.left && p.cx + p.width / 2 <= plotBounds.right);
+    var ownerIdx = visible.indexOf(inside[resolvePocketOwnership(inside, headX)]);
+    var liveEval = displayAt(timeline, state.time);
+    if (ownerIdx < 0 && liveEval && (liveEval.ally !== null || liveEval.enemy !== null) && plotBounds.width >= 100) {
+      // Dense encounters or a moving viewport may leave no fully visible world pocket.
+      const width = Math.min(112, plotBounds.width - 12);
+      ownerIdx = visible.length;
+      visible.push({id: 'live-inset', cx: plotBounds.right - 6 - width / 2, cy: layout.stageTop + 14,
+        width, height: 24, fontSize: 20, tAnchor: state.time});
+    }
     var isNarrow = Boolean(layout && layout.isNarrow);
     var secondaryAlpha = isNarrow ? (dark ? 0.16 : 0.18) : (dark ? 0.22 : 0.24);
 
@@ -2918,7 +2943,7 @@
         var p = visible[i];
         var isOwner = i === ownerIdx;
         var evalRes = isOwner ? liveEval : evaluateAt(timeline, p.tAnchor);
-        if (!hasScorePair(evalRes)) {
+        if (!evalRes || (isOwner ? evalRes.ally === null && evalRes.enemy === null : !hasScorePair(evalRes))) {
           continue;
         }
 
@@ -2987,7 +3012,8 @@
         }
 
         var ownerAlpha = lerp(secondaryAlpha, 1.0, smoothstep(entry.ownerBlend));
-        var finalAlpha = ownerAlpha * smoothstep(entry.presence) * edgeFeather;
+        var opacity = ownerAlpha * smoothstep(entry.presence);
+        var finalAlpha = isOwner ? Math.max(0.78, opacity) : opacity * edgeFeather;
 
         var drawnMetrics = drawSinglePocket(
           ctx, p, entry.curEval, finalAlpha, theme, dark, entry.prevEval, entry.readBlend
@@ -3087,6 +3113,7 @@
     normalizeMode: normalizeMode,
     normalizeTimeline: normalizeTimeline,
     evaluateAt: evaluateAt,
+    displayAt: displayAt,
     computePockets: computePockets,
     resolvePocketOwnership: resolvePocketOwnership,
     renderPockets: renderPockets,

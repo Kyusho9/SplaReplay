@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 
 from .image_files import read_image
+from .learned_vision import LearnedAdapter
 from .platform_labels import CREDENTIAL_STORE
 from .audio_sources import parse_live_audio_inputs
 from .choice_controls import ChoiceComboBox as QComboBox
@@ -709,7 +710,7 @@ class MainWindow(QMainWindow):
         self.settings_button.clicked.connect(self.open_settings)
         header.addWidget(self.settings_button)
         layout.addLayout(header)
-        self.status = QLabel("OBS 未连接 · 识别未校准 · 只识别画面")
+        self.status = QLabel()
         self.status.setWordWrap(True)
         self._status_tone = ""
         from .ui_theme import watch_theme
@@ -746,7 +747,7 @@ class MainWindow(QMainWindow):
         self.preview = FrameCanvas()
         right_layout.addWidget(self.preview, 1)
         self.details_button = QToolButton()
-        self.details_button.setText("识别详情（展开）")
+        self.details_button.setText("实时识别诊断")
         self.details_button.setCheckable(True)
         self.details_button.setArrowType(Qt.ArrowType.RightArrow)
         self.details_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -754,23 +755,23 @@ class MainWindow(QMainWindow):
         self.details = QWidget()
         details_layout = QVBoxLayout(self.details)
         details_layout.setContentsMargins(0, 0, 0, 0)
-        self.scores = QLabel("匹配分数表示画面与校准样本的相似程度，不是识别正确率。"
-                            "事件还需要多个证据和连续画面确认。")
+        self.scores = QLabel()
         self.scores.setWordWrap(True)
         details_layout.addWidget(self.scores)
         self.mode_coverage = QLabel()
         self.mode_coverage.setWordWrap(True)
         details_layout.addWidget(self.mode_coverage)
-        self.score_table = self._table(["识别项目", "匹配结果", "中文说明"])
+        self.score_table = self._table(["识别信号", "本帧得分", "阈值", "判定说明"])
         self.score_table.setMaximumHeight(220)
         self.score_table.setColumnWidth(0, 190)
         self.score_table.setColumnWidth(1, 85)
+        self.score_table.setColumnWidth(2, 65)
         details_layout.addWidget(self.score_table)
-        self.metrics = QLabel("性能记录：尚未采样")
+        self.metrics = QLabel()
         self.metrics.setWordWrap(True)
         details_layout.addWidget(self.metrics)
         self.details.hide()
-        self.details_button.toggled.connect(self._toggle_details)
+        self.details_button.toggled.connect(self.set_advanced_debug)
         right_layout.addWidget(self.details)
         tabs = QTabWidget()
         self.events = OverviewTable(["时间", "事件", "说明"])
@@ -836,6 +837,7 @@ class MainWindow(QMainWindow):
         self.setup_button.clicked.connect(self.open_setup_wizard)
         footer.addWidget(self.setup_button)
         self.refresh_calibration()
+        self.status.setText(f"OBS 未连接 · {self.recognition_status}")
         self._set_running(False)
         self.password_panel.busy_changed.connect(self._password_busy_changed)
         self.storage_panel.busy_changed.connect(self._storage_busy_changed)
@@ -1273,11 +1275,11 @@ class MainWindow(QMainWindow):
         return True
 
     def _show_debug_tools(self, enabled):
-        enabled = bool(enabled)
-        self.details_button.setVisible(enabled)
-        if not enabled:
-            self.details_button.setChecked(False)
-            self.details.hide()
+        with QSignalBlocker(self.details_button):
+            self.details_button.setChecked(enabled)
+        self.details.setVisible(enabled)
+        if enabled:
+            self._update_score_table()
 
     def open_buffer_settings(self):
         from .settings_design import Disclosure
@@ -1713,22 +1715,22 @@ class MainWindow(QMainWindow):
         if not busy and self._close_pending:
             QTimer.singleShot(0, self.close)
 
-    def _toggle_details(self, expanded):
-        self.details.setVisible(expanded and self.cfg.advanced_debug)
-        self.details_button.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
-        self.details_button.setText("识别详情（收起）" if expanded else "识别详情（展开）")
-        if expanded and self.cfg.advanced_debug:
-            self._update_score_table()
-
     def _toggle_tools(self, expanded):
         self.advanced_tools.setVisible(expanded)
         self.tools_toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
         self.tools_toggle.setText("高级工具（收起）" if expanded else "高级工具（展开）")
 
     def _update_score_table(self):
-        profile = getattr(self._adapter, "profile", None)
-        self._fill_table(self.score_table, score_rows(self._monitor_state.get("scores", {}), profile))
-        self.score_table.resizeRowsToContents()
+        adapter = self._adapter
+        live = self._monitor_state.get("connected")
+        rows = score_rows(self._monitor_state.get("scores", {}), adapter.rules, adapter.notification_config,
+                          learned=isinstance(adapter, LearnedAdapter)) if adapter and live else []
+        self.score_table.setVisible(bool(rows))
+        self._fill_table(self.score_table, rows)
+        if rows:
+            self.score_table.resizeRowsToContents()
+        if not live:
+            self.metrics.setText("连接 OBS 后可查看当前画面的识别得分和采样耗时。")
 
     def refresh_calibration(self):
         try:
@@ -1738,7 +1740,13 @@ class MainWindow(QMainWindow):
         except Exception:
             self._adapter = None
             self._ready = False
-        self.mode_coverage.setText(calibration_coverage(getattr(self._adapter, "profile", None)))
+        learned = isinstance(self._adapter, LearnedAdapter)
+        engine = "离线模型" if learned else "校准模板" if self._adapter is not None else "识别引擎"
+        self.recognition_status = engine + ("已就绪" if self._ready else "未就绪")
+        self.scores.setText(self.recognition_status + "。各项画面证据达到阈值后，按规则连续确认事件。")
+        self.score_table.horizontalHeaderItem(1).setText("模型得分" if learned else "匹配得分")
+        self.mode_coverage.setText(calibration_coverage(getattr(self._adapter, "rules", [])))
+        self._update_score_table()
         self.auto_button.setEnabled(self._ready and self.worker is not None and self.worker.isRunning() and not self.worker.inspect_only)
 
     def start_worker(self, inspect_only=False, start_mode="observe"):
@@ -1888,8 +1896,7 @@ class MainWindow(QMainWindow):
         source_count = len(inventory.get("inputs", []))
         stream = "正在直播" if inventory.get("stream_active") else "未在直播"
         buffer = "缓冲已开启" if inventory.get("replay_active") else "缓冲未开启"
-        calibrated = "模板已就绪（准确率待实测）" if self._ready else "识别未校准"
-        self.status.setText(f"OBS 已连接 · {calibrated} · 只识别画面")
+        self.status.setText(f"OBS 已连接 · {self.recognition_status} · 只识别画面")
         self.reason.setText(f"{stream} · {buffer} · 已读取 {scene_count} 个场景、{source_count} 个输入。"
                             + ("\n" + "；".join(missing) if missing else ""))
         input_kinds = inventory.get("input_kinds")
@@ -1924,7 +1931,7 @@ class MainWindow(QMainWindow):
         if state.get("storage_status"):
             self.storage_panel.show_message(state["storage_status"])
         connected = "OBS 已连接" if state.get("connected") else "OBS 未连接"
-        calibration = "模板已就绪" if self._ready else "识别未校准"
+        calibration = self.recognition_status
         mode = MODE_NAMES.get(str(state.get("mode", "observe")), str(state.get("mode", "只识别画面")))
         phase = PHASE_NAMES.get(str(state.get("phase", "unknown")), str(state.get("phase", "未知")))
         start_error = state.get("auto_start_error", "")
@@ -2118,6 +2125,7 @@ class MainWindow(QMainWindow):
 
     def on_finished(self):
         self._monitor_state = {**self._monitor_state, "connected": False, "battle_sample_debug": False}
+        self._update_score_table()
         self.desktop_shell.sync_broadcast_corner(self._monitor_state)
         self._set_running(False)
         self.full_record_status.setText("连接已关闭，整局录制不再自动控制。" if self.cfg.record_full_matches
@@ -2147,7 +2155,7 @@ class MainWindow(QMainWindow):
         dialog.exec()
         self.cfg.calibration_path = self.calibration_path.text().strip()
         self.refresh_calibration()
-        self.status.setText("模板已就绪；先运行观察验证。" if self._ready else "识别未校准：需要死亡、结束、下一局准备／开场模板。")
+        self.status.setText(self.recognition_status)
 
     def open_data_dir(self):
         self.storage_panel.open_directory()

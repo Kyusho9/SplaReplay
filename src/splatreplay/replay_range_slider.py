@@ -12,7 +12,6 @@ class ReplayRangeSlider(QSlider):
         self.in_ms = None
         self.out_ms = None
         self.setMinimumHeight(46)
-        self.setToolTip("拖动：定位播放。中键：先设入点 I，再设出点 O；中键点标记可清除该边界。")
 
     def set_selection(self, in_ms, out_ms):
         self.in_ms, self.out_ms = in_ms, out_ms

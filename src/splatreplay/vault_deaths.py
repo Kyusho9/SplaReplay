@@ -17,7 +17,7 @@ def _record(deaths, at, category):
     deaths[stamp] = category
 
 
-def death_clip_categories(group, history):
+def death_clip_categories(group, history, report=None):
     """Return (caption, clip IDs) per opponent slot or cause, scoped to this match."""
     if not group:
         return {}
@@ -29,7 +29,8 @@ def death_clip_categories(group, history):
         return {}
 
     records = history.events.get(group.match_id, ()) if history else ()
-    report = history.analyses.get(group.match_id, {}) if history else {}
+    if report is None:
+        report = history.analyses.get(group.match_id, {}) if history else {}
     if report.get("match_id") != group.match_id:
         report = {}
     # Old clip journals lacked a clock ID. Bind them only when this source has a single recorded clock.
@@ -71,9 +72,10 @@ def death_clip_categories(group, history):
                 and (report.get("source") == source or not report.get("source") and
                      sum(key[1] == epoch for key in contexts) == 1)):
             for player in report.get("players", ()):
-                if isinstance(player, dict) and player.get("id") in OPPONENTS:
-                    names[player["id"]] = opponent_label(player.get("name"), player["id"])
-            # HistoryScan has already applied this epoch's manual corrections to these rows.
+                if isinstance(player, dict):
+                    slot = player.get("id") or f"{player.get('team')}-{player.get('slot')}"
+                    if slot in OPPONENTS:
+                        names[slot] = opponent_label(player.get("name"), slot)
             for row in report.get("events", ()):
                 if not isinstance(row, dict) or row.get("kind") != "death" or not number(row.get("at")):
                     continue

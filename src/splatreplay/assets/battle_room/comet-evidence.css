@@ -44,7 +44,7 @@
   border: 0;
   background: var(--cev-recessed);
   color: inherit;
-  cursor: pointer;
+  cursor: zoom-in;
   aspect-ratio: 16 / 9;
 }
 

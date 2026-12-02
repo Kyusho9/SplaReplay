@@ -182,6 +182,29 @@ def test_titles_only_count_certain_events_in_same_match_source_and_clip_window(t
     assert entry.event_summary["uncertain_count"] == 1
 
 
+@pytest.mark.parametrize("kind,kills,deaths,expected", [
+    ("kill", [16.], [], "kill"),
+    ("kill", [16.], [16.4], "trade"),
+    ("death", [16.], [21.], "kill_death"),
+    ("death", [22.], [17.], "kill"),
+    ("multikill", [14., 16.], [], "multikill"),
+    ("multikill", [14., 16.], [21.], "multikill_death"),
+    ("death", [], [21.], "death"),
+])
+def test_section_matches_recorded_outcome_and_previous_favorite_titles(tmp_path, kind, kills, deaths, expected):
+    clip = make_clip(tmp_path, kind=kind, count=len(kills) or 1,
+                     event_times=deaths if kind == "death" else kills, death_times=deaths)
+    records = [detection("kill", at) for at in kills] + [detection("death", at) for at in deaths]
+    journal(tmp_path, [clip], records)
+    [entry] = load_library(tmp_path)[0].clips
+    assert entry.section_kind == expected
+    legacy_summary = dict(entry.event_summary)
+    del legacy_summary["result_kind"]
+    assert replace(entry, favorite=True, event_summary=legacy_summary).section_kind == expected
+    assert replace(entry, manual=True).section_kind == "manual"
+    assert replace(entry, clip=replace(clip, kind="full_match")).section_kind == "full_match"
+
+
 def test_spaced_kills_are_not_fabricated_into_multikill(tmp_path):
     journal(tmp_path, [make_clip(tmp_path)], [detection("kill", 8), detection("kill", 19), detection("death", 20)])
     entry = load_library(tmp_path)[0].clips[0]

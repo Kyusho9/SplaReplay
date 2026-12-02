@@ -7,6 +7,7 @@ from collections import Counter
 from functools import lru_cache
 from itertools import combinations
 import json
+import math
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -18,7 +19,7 @@ from .battle_hud import agreed_species, hud_species, slot_patch, weapon_kits
 from .battle_reading import ASSETS, has_label, name_key
 from .calibration import _atomic_json
 
-BADGE_VERSION = 2
+BADGE_VERSION = 4
 
 
 @lru_cache(maxsize=320)
@@ -237,6 +238,18 @@ def _badge_evidence(observations):
     return {"badges": badges, "badgeStatus": status, "badgeSlots": slots, "badgeEvidence": [file, second[0]]}
 
 
+def _has_card_text(card):
+    # Count local stroke edges on the rectified card. A short name may occupy
+    # less than 5% of the name line, and colored lettering can be isoluminant.
+    def has_strokes(region):
+        contrast = cv2.morphologyEx(region, cv2.MORPH_GRADIENT, None)
+        return np.count_nonzero(contrast.max(axis=2) >= 45) >= 24
+
+    # The title and player number also establish that the splashtag is visible.
+    return (has_strokes(card[20:44, 32:196])
+            or (has_strokes(card[2:17, 4:125]) and has_strokes(card[48:63, 4:42])))
+
+
 def _model_badges(observations):
     from .equipment import read_badge
 
@@ -245,11 +258,18 @@ def _model_badges(observations):
     pairs = [pair for pair in pairs if pair[2] <= 8]
     if not pairs:
         return {}
-    first, second, _ = min(pairs, key=lambda pair: (-pair[0][1].shape[1], pair[2]))
+    # Two frames can agree across the banner while a badge is still fading in.
+    # Prefer the pair with the most repeatable slots and abstain on moving slots.
+    def slot_changes(a, b):
+        return [cv2.absdiff(_crop(a[2], i), _crop(b[2], i)).mean() for i in range(3)]
+
+    ranked = [(a, b, diff, slot_changes(a, b)) for a, b, diff in pairs]
+    first, second, _, changes = min(ranked, key=lambda p: (sum(d > 8 for d in p[3]), -p[0][1].shape[1], p[2]))
     badges, slots = [], []
     for i in range(3):
-        patches = [_crop(card[1], i) for card in (first, second)]
-        state, key = read_badge(patches)
+        state, key = ("unknown", None)
+        if changes[i] <= 8:
+            state, key = read_badge([_crop(card[1], i) for card in (first, second)])
         slots.append(state)
         if state == "observed":
             label = _badge_labels()[key] if key else "已佩戴徽章，图案尚未辨认"
@@ -305,10 +325,7 @@ def enrich_player_art(players, opening_frames=(), lineup=None, *, recognition=Fa
             native = _card(picture, *key)
             small = cv2.resize(native, (228, 65), interpolation=cv2.INTER_AREA)
             if recognition:
-                # The name line must be visible on a stable card. The learned badge
-                # reader uses the observed pixels and needs no catalog of banner art.
-                name_strip = cv2.cvtColor(small[20:44, 32:196], cv2.COLOR_BGR2GRAY)
-                if np.percentile(name_strip, 95) - np.percentile(name_strip, 5) >= 45:
+                if _has_card_text(small):
                     cards[key].append((str(file), native, small))
                 continue
             plate = _templates().plate(small)
@@ -408,12 +425,60 @@ def _recorded_badge_key(game_dir, player, saved, badge):
     return badge.get("key")
 
 
-def local_player_art(game_dir, players, source_epoch, pack):
+def _badge_frame(file, directory, recording):
+    if file.startswith("@movie/"):
+        if not recording:
+            return None
+        try:
+            seconds = float(file.removeprefix("@movie/"))
+        except ValueError:
+            return None
+        if not math.isfinite(seconds) or seconds < 0:
+            return None
+        movie = cv2.VideoCapture(str(recording))
+        try:
+            if movie.set(cv2.CAP_PROP_POS_MSEC, seconds * 1000):
+                ok, frame = movie.read()
+                if ok:
+                    return frame
+        finally:
+            movie.release()
+    elif directory:
+        path = (directory.parent / file).resolve()
+        if path.is_relative_to(directory) and path.suffix.lower() in {".jpg", ".jpeg", ".png"} and path.is_file():
+            return read_image(path)
+    return None
+
+
+def _mastery_from_evidence(saved, slot, frame_for, pack):
+    from .equipment import match_mastery_badge
+
+    files = saved.get("badgeEvidence")
+    team, lineup = saved.get("team"), saved.get("lineup_slot")
+    if (not isinstance(files, list) or len(files) != 2 or not all(isinstance(f, str) for f in files)
+            or files[0] == files[1] or team not in ("ally", "enemy") or lineup not in (1, 2, 3, 4)):
+        return None
+    patches = []
+    for file in files:
+        frame = frame_for(file)
+        if frame is None:
+            return None
+        patches.append(_crop(_card(frame, team, lineup), slot - 1))
+    return match_mastery_badge(patches, pack, _badge_labels())
+
+
+def local_player_art(game_dir, players, source_epoch, pack, *, recording=None):
     """Resolve match-scoped badge identities and display only imported illustrations."""
     from .local_artwork import artwork_image
 
     has_badges = pack is not None and (pack / "badges").is_dir()
     indexed = _saved_player_art(game_dir, source_epoch) if has_badges else {}
+    directory = Path(game_dir).resolve() if game_dir else None
+
+    @lru_cache(maxsize=4)
+    def frame_for(file):
+        return _badge_frame(file, directory, recording)
+
     rows = []
     for player in players:
         weapon_id = player.get("kit_id")
@@ -433,6 +498,8 @@ def local_player_art(game_dir, players, source_epoch, pack):
             if isinstance(slot_states, list) and (len(slot_states) != 3 or slot_states[slot-1] != "observed"):
                 continue
             key = _recorded_badge_key(game_dir, player, saved, badge)
+            if key is None and badge.get("source") == "model":
+                key = _mastery_from_evidence(saved, slot, frame_for, pack)
             label = badge.get("label")
             if badge.get("source") in {"capture", "model"}:
                 if not key:

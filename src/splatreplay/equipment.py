@@ -146,6 +146,61 @@ def read_badge(patches):
     return "unknown", None
 
 
+def _mastery_error(patch, icon):
+    # The small star strip in the upper left distinguishes adjacent mastery levels.
+    # Check the whole weapon too, allowing for scaling and subpixel placement.
+    target = patch.astype(np.float32)
+    size = len(target)
+    background = np.median(target[[0, 0, -1, -1], [0, -1, 0, -1]], axis=0)
+    alpha = icon[:, :, 3:] / np.float32(255)
+    art = icon[:, :, :3] * alpha + background * (1 - alpha)
+    best = float("inf")
+    for width in (size - 2, size - 1, size):
+        tile = cv2.resize(art, (width, width), interpolation=cv2.INTER_AREA)
+        center = (size - width) / 2
+        for dx in (-.5, .5, 1.5):
+            for dy in (-.5, .5, 1.5):
+                transform = np.float32([[1, 0, center + dx], [0, 1, center + dy]])
+                fitted = cv2.warpAffine(tile, transform, (size, size), borderValue=background.tolist())
+                errors = np.square(cv2.GaussianBlur(fitted, (3, 3), .8) - target)
+                stars = errors[:round(size * .28), :round(size * .55)]
+                best = min(best, float(np.sqrt(errors.mean() + stars.mean())))
+    return best
+
+
+def match_mastery_badge(patches, pack, labels):
+    """Confirm an ambiguous weapon level against the user's imported illustrations."""
+    from .image_files import read_image
+    from .local_artwork import artwork_image
+
+    if len(patches) != 2 or any(len(patch) < 40 for patch in patches):
+        return None
+    reader = badge_reader()
+    families = [str(reader.candidate([p])[0]).rsplit("_Lv", 1)[0] for p in patches]
+    family = families[0]
+    if not family.startswith("WeaponLevel_") or family != families[1]:
+        return None
+    scores = [[], []]
+    for index in reader.groups[family]:
+        key = str(reader.bank["classes"][index])
+        path = artwork_image(pack, "badges", key, labels.get(key))
+        icon = read_image(path, cv2.IMREAD_UNCHANGED) if path else None
+        # All competing levels must be present to confirm which one was worn.
+        if icon is None or icon.ndim != 3 or icon.shape[2] != 4:
+            return None
+        for row, patch in zip(scores, patches):
+            row.append((_mastery_error(patch, icon), key))
+    winners = []
+    for row in scores:
+        if len(row) < 2:
+            return None
+        (best, key), (second, _) = sorted(row)[:2]
+        if best > 35 or second - best < 8:
+            return None
+        winners.append(key)
+    return winners[0] if winners[0] == winners[1] else None
+
+
 @lru_cache(maxsize=1)
 def weapon_model():
     with np.load(ASSETS / "weapon-classifier.npz", allow_pickle=False) as archive:

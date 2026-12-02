@@ -111,7 +111,7 @@ class Runtime:
         self.frame = None
         self.raw_frame = None
         self.scores = {}
-        self.input_reason = "识别未校准"
+        self.input_reason = "等待读取游戏画面" if self.adapter.ready else self.adapter.reason
         self.capture_ms = 0.
         self._last_stats = 0.
         self._media_clock = None
@@ -1140,10 +1140,9 @@ class Runtime:
                         self.raw_frame = frame
                         self.frame = draw_debug(frame, self.adapter, observation)
                         self.sampling.observe((time.monotonic() - capture_started) * 1000)
-                        self.scores, self.input_reason = observation.scores, observation.reason
                     except (ValueError, OBSError) as exc:
                         observation = Observation("unknown", [], {}, str(exc))
-                        self.input_reason = str(exc)
+                    self.scores, self.input_reason = observation.scores, observation.reason
                     self.controller.observation(observation)
                     scope = (self.controller.match_id, self.controller.source_epoch)
                     if scope != self.wipe_match:

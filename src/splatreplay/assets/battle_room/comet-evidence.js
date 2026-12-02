@@ -4,7 +4,6 @@
   let uid = 0;
 
   const SVG = {
-    expand: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     library: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11zM6.5 6.2l3.4 1.8-3.4 1.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
     save: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5m0 0l-2.8-2.8M8 10l2.8-2.8M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     copy: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 5.5V4a1.2 1.2 0 00-1.2-1.2H4A1.2 1.2 0 002.8 4v5.3A1.2 1.2 0 004 10.5h1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
@@ -14,12 +13,11 @@
 
   const ASIDE_HTML = `
     <div id="media-frame" class="cev-media-frame">
-      <button type="button" class="cev-media-hit">
+      <button type="button" class="cev-media-hit" aria-haspopup="dialog">
         <img id="media-img" class="cev-media-img" alt="" hidden>
         <span class="cev-cover-pill" hidden>片段封面</span>
       </button>
       <div class="cev-media-actions" role="group" aria-label="关键帧操作">
-        <button id="btn-media-expand" type="button" class="cev-btn cev-icon-btn" aria-label="放大查看关键帧">${SVG.expand}<span>放大</span></button>
         <button id="event-frame-link" type="button" class="cev-btn cev-icon-btn" aria-label="在回放资料库定位片段">${SVG.library}<span>定位片段</span></button>
       </div>
     </div>
@@ -106,7 +104,6 @@
     const mediaImg = aside.querySelector('#media-img');
     const coverPill = aside.querySelector('.cev-cover-pill');
     const mediaCaption = aside.querySelector('#media-caption');
-    const btnExpand = aside.querySelector('#btn-media-expand');
     const btnLibrary = aside.querySelector('#event-frame-link');
     const asideStatus = aside.querySelector('.cev-aside-status');
     const ctxMenu = aside.querySelector('.cev-ctx-menu');
@@ -169,10 +166,9 @@
       coverPill.hidden = !isCover;
       mediaHit.disabled = !usable;
       mediaHit.classList.toggle('is-broken', !usable);
-      const hitLabel = !usable ? '图片不可用' : (S.ev?.mediaId ? '在回放资料库中打开对应片段' : '放大查看事件截图');
+      const hitLabel = usable ? '放大查看' + (isCover ? '片段封面' : '事件截图') : '图片不可用';
       mediaHit.setAttribute('aria-label', hitLabel);
       mediaHit.title = hitLabel;
-      btnExpand.disabled = !usable;
       btnLibrary.hidden = !S.ev?.mediaId;
       mediaCaption.textContent = captionText();
 
@@ -237,6 +233,7 @@
 
     function openModal(opener) {
       if (!canPhoto()) return;
+      opts.onInspect?.();
       if (ctxMenu.matches(':popover-open')) ctxMenu.hidePopover();
       if (pickerPopover.matches(':popover-open')) pickerPopover.hidePopover();
       S.modalOpener = opener || document.activeElement;
@@ -258,6 +255,7 @@
 
     function openCtx(x, y, opener) {
       if (!canPhoto()) return;
+      opts.onInspect?.();
       S.ctxOpener = opener || mediaHit;
       if (ctxMenu.matches(':popover-open')) ctxMenu.hidePopover();
       ctxMenu.showPopover();
@@ -408,9 +406,7 @@
 
     mediaHit.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!canPhoto()) return;
-      if (S.ev?.mediaId) opts.onLibrary?.(S.ev);
-      else openModal(mediaHit);
+      if (canPhoto()) openModal(mediaHit);
     }, sig);
 
     mediaHit.addEventListener('contextmenu', (e) => {
@@ -427,14 +423,9 @@
       openCtx(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, mediaHit);
     }, sig);
 
-    btnExpand.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openModal(btnExpand);
-    }, sig);
-
     btnLibrary.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (S.ev?.mediaId) opts.onLibrary?.(S.ev);
+      if (S.ev?.mediaId) opts.onLibrary?.(S.ev, mediaHit.getBoundingClientRect().toJSON(), S.shownKind);
     }, sig);
 
     ctxMenu.addEventListener('click', (e) => {
@@ -486,6 +477,7 @@
       const open = e.newState === 'open';
       pickerTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) {
+        opts.onInspect?.();
         S.pickerOpen = true;
         placePopover(pickerPopover, pickerTrigger.getBoundingClientRect(), true);
         if (!pickerPopover.contains(document.activeElement)) {

@@ -1,6 +1,7 @@
 """Local archive browsing and explicit, separately confirmed live review controls."""
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import json
 import os
@@ -24,7 +25,7 @@ from .platform_labels import FILE_MANAGER, PRIMARY_MODIFIER, TRASH
 from .choice_controls import ChoiceComboBox as QComboBox
 from .cast_preview import CastPreview
 from .match_history import HistoryScan, record_breakdown, record_kind
-from .replay_library import (MatchGroup, ReplayEntry, ensure_thumbnail, load_library,
+from .replay_library import (CLIP_TYPE_LABELS, MatchGroup, ReplayEntry, ensure_thumbnail, load_library,
                              referenced_media_paths, media_file_signature)
 from .match_timeline import MatchTimeline
 from .match_timeline_slider import MatchTimelineSlider
@@ -85,6 +86,25 @@ class _FavoriteSignals(QObject):
     completed = Signal(int, object)
     failed = Signal(int, str)
     finished = Signal(int)
+
+
+class _MatchupSignals(QObject):
+    loaded = Signal(str, object, object)
+
+
+class _ReadMatchups(QRunnable):
+    def __init__(self, group, history, scope):
+        super().__init__()
+        self.group, self.history, self.scope = group, history, scope
+        self.signals = _MatchupSignals()
+
+    def run(self):
+        from .battle_room_data import match_evidence
+        try:
+            report, _, _ = match_evidence(self.group, self.history, self.history.directory)
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError):
+            report = None
+        self.signals.loaded.emit(self.group.match_id, self.scope, report)
 
 
 def _set_favorite(directory, entry, favorites_dir, enabled):
@@ -149,6 +169,8 @@ class _ArchiveStatus(QLabel):
 
 
 class _ReplayListItem(QListWidgetItem):
+    SECTION_ORDER = {kind: rank for rank, kind in enumerate(CLIP_TYPE_LABELS)}
+
     def __init__(self, number):
         super().__init__()
         self.number = number  # Stable chronological card number, also breaks sorting ties.
@@ -158,28 +180,51 @@ class _ReplayListItem(QListWidgetItem):
         return self.sort_key < other.sort_key
 
     def set_order(self, entry, mode):
-        summary = entry.event_summary
-        kills = summary.get("kill_count", 0)
+        kills = entry.event_summary.get("kill_count", 0)
         kills = kills if type(kills) is int and kills > 0 else 0
         if mode == "kills":
             self.sort_key = (-kills, self.number)
         elif mode == "type":
-            kind = entry.clip.kind
-            if kind == "full_match":
-                group = 0
-            elif kind == "manual" or entry.manual:
-                group = 1
-            elif kills or kind in ("multikill", "kill"):
-                group = 2
-            elif summary.get("death_count") or kind == "death":
-                group = 3
-            else:
-                group = 4
-            self.sort_key = (group, -kills if group == 2 else 0, self.number)
+            kind = entry.section_kind
+            self.sort_key = (self.SECTION_ORDER[kind], 0 if kind in ("full_match", "manual") else -kills, self.number)
+            return kind
         elif mode == "featured":
             self.sort_key = (entry.selected_rank is None, entry.selected_rank or 0, self.number)
         else:
             self.sort_key = (self.number,)
+
+
+class _ReplaySectionItem(_ReplayListItem):
+    """A nonselectable, full-width heading in the same scrolling list as its clips."""
+
+    def __init__(self, kind, view):
+        super().__init__(0)
+        self.kind = kind
+        self.sort_key = (self.SECTION_ORDER[kind],)
+        self.setFlags(Qt.ItemFlag.NoItemFlags)
+        self.heading = QWidget()
+        self.heading.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout = QHBoxLayout(self.heading)
+        layout.setContentsMargins(_ReplayCard._PAD_X, 8, _ReplayCard._PAD_X, 3)
+        layout.setSpacing(CONTROL_GAP)
+        title = QLabel(CLIP_TYPE_LABELS[kind])
+        title.setObjectName("clipSectionTitle")
+        self.count_label = QLabel()
+        self.count_label.setObjectName("clipSectionCount")
+        rule = QWidget()
+        rule.setObjectName("clipSectionRule")
+        rule.setFixedHeight(1)
+        layout.addWidget(title)
+        layout.addWidget(self.count_label)
+        layout.addWidget(rule, 1)
+        view.addItem(self)
+        view.setItemWidget(self, self.heading)
+
+    def set_count(self, count):
+        text = f"{count} 段"
+        if self.count_label.text() != text:
+            self.count_label.setText(text)
+            self.setData(Qt.ItemDataRole.AccessibleTextRole, f"{CLIP_TYPE_LABELS[self.kind]}，{text}")
 
 
 class _ReplayCard(QWidget):
@@ -395,7 +440,7 @@ class _ReplayCard(QWidget):
         self.heart.setChecked(favorite)
         self.heart.setProperty("favorite", favorite)
         self.heart.setProperty("busy", self._busy)
-        self.heart.setEnabled(not self._busy and (entry.available or favorite))
+        self.heart.setEnabled(entry.available or favorite)
         self.preview.setEnabled(entry.available)
         label = "取消收藏" if favorite else "收藏片段"
         self.heart.setAccessibleName(label + "：" + entry.title)
@@ -431,6 +476,8 @@ class _ReplayCard(QWidget):
         self._scale_cover()
 
     def set_cover_width(self, width):
+        if self.cover_width == width:
+            return
         self.cover_width = width
         self.cover.setFixedSize(width, round(width * 9 / 16))
         self._scale_cover()
@@ -783,6 +830,7 @@ class ReplayPanel(QWidget):
         self._generation = 0
         self._jobs = {}
         self._favorite_jobs = {}
+        self._death_reports = {}
         self._favorite_sequence = 0
         self._favorite_pending = set()
         self._trash_jobs = {}
@@ -853,9 +901,8 @@ class ReplayPanel(QWidget):
         self.refresh_button.setAccessibleName("刷新对战与片段")
         self.refresh_button.setToolTip("重新读取已保存的对战与片段")
         self.refresh_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self.refresh_button.setProperty("transportGhost", True)
-        self.refresh_button.setProperty("ghostSize", "30")
-        self.refresh_button.setFixedSize(30, 30)
+        self.refresh_button.setObjectName("refreshMatches")
+        self.refresh_button.setFixedSize(36, 36)
         self.refresh_button.setIconSize(QSize(18, 18))
         self.refresh_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1557,6 +1604,9 @@ class ReplayPanel(QWidget):
             #replayLibrary QSplitter::handle {{ background: transparent; }}
             #clipBrowser, #libraryMonitor, #timelineCard {{
                 background: {c['surface']}; border: 1px solid {card_border}; border-radius: {CARD_RADIUS}px; }}
+            #clipBrowser QLabel#clipSectionTitle {{ color: {c['text']}; font-size: 14px; font-weight: 600; }}
+            #clipBrowser QLabel#clipSectionCount {{ color: {c['muted']}; font-size: 12px; }}
+            #clipBrowser QWidget#clipSectionRule {{ background: {c['border']}; }}
             #replayLibrary QGroupBox[liveControl="true"] #timelineCard {{ border: 1px solid {c['accent_border']}; }}
             #replayLibrary QListWidget {{ background: transparent; border: none; outline: none; color: {c['text']}; }}
             #replayLibrary QListWidget::item,
@@ -1682,6 +1732,13 @@ class ReplayPanel(QWidget):
             colors=c,
         ) + menu_styles('#replayLibrary') + f"""
             #replayLibrary QMenu#shortcutsMenu::item:disabled {{ color: {c['text']}; padding: 7px 16px; }}
+        """)
+        self.refresh_button.setStyleSheet(f"""
+            QToolButton#refreshMatches {{ background: {c['surface']}; border: 1px solid {input_border};
+                border-radius: {CONTROL_RADIUS}px; padding: 0; }}
+            QToolButton#refreshMatches:hover {{ background: {c['hover']}; border-color: {c['muted']}; }}
+            QToolButton#refreshMatches:pressed {{ background: {c['raised']}; }}
+            QToolButton#refreshMatches:focus {{ border: 2px solid {c['nav_focus']}; }}
         """)
         self.refresh_button.setIcon(icon("refresh", color=c["muted"], disabled_color=c["disabled"]))
         self.analyze_button.apply_theme(c)
@@ -2710,10 +2767,13 @@ class ReplayPanel(QWidget):
             return 90  # The previous slider used 100 as its title-list stop.
         return value if type(value) is int and 90 <= value <= 420 else 128
 
-    def _card_metrics(self):
+    def _card_viewport_width(self):
         # Wrapping decides whether scrolling is needed. Size against the same
         # gutter in both states so the scrollbar cannot change that decision.
-        viewport = self.cards.maximumViewportSize().width() - self.cards.verticalScrollBar().sizeHint().width()
+        return self.cards.maximumViewportSize().width() - self.cards.verticalScrollBar().sizeHint().width()
+
+    def _card_metrics(self):
+        viewport = self._card_viewport_width()
         compact = self._cover_width <= 90
         if compact:
             row_w = max(100, viewport - 6)
@@ -2782,10 +2842,17 @@ class ReplayPanel(QWidget):
         self.cards.setWrapping(not compact)
         self.cards.setSpacing(2 if compact else 0)
         self.cards.setIconSize(QSize(width, round(width * 9 / 16)))
-        self.cards.setGridSize(grid)
+        grouped = self.sort_actions.checkedAction().data() == "type"
+        # A fixed QListView grid would force headings into thumbnail-sized cells.
+        self.cards.setGridSize(QSize() if grouped else grid)
+        heading_width = max(1, self._card_viewport_width() - 2 * self.cards.spacing())
+        card_size = grid if grouped and not compact else item_size
         for index in range(self.cards.count()):
             item = self.cards.item(index)
-            item.setSizeHint(item_size)
+            if isinstance(item, _ReplaySectionItem):
+                item.setSizeHint(QSize(heading_width, item.heading.sizeHint().height()))
+                continue
+            item.setSizeHint(card_size)
             card = self._card_widgets.get(item.data(Qt.ItemDataRole.UserRole))
             if card:
                 card.set_compact(compact)
@@ -2855,6 +2922,7 @@ class ReplayPanel(QWidget):
             self._signature = None
             self._media_paths, self._media_stamp = set(), ()
             self.overview_history = None
+            self._death_reports.clear()
             self.groups = []
             self.entries = {}
             self._populate_matches()
@@ -2889,6 +2957,17 @@ class ReplayPanel(QWidget):
         job.signals.finished.connect(self._finished)
         QThreadPool.globalInstance().start(job)
 
+    @staticmethod
+    def _needs_new_source(player, previous, entry):
+        path = player.source().toLocalFile()
+        if not path:
+            return previous.path != entry.path
+        if Path(path) == entry.path:
+            return False
+        # Switching the favorite flag points the catalog at a verified copy of
+        # the very same clip. Keep the decoder on the open file while it exists.
+        return previous.favorite == entry.favorite or not Path(path).is_file()
+
     def _loaded(self, token: int, groups: list[MatchGroup]):
         if self._closed or token != self._generation:
             return
@@ -2898,15 +2977,23 @@ class ReplayPanel(QWidget):
         self._media_stamp = getattr(job, "media_stamp", ())
         self.groups = groups
         self.overview_history = getattr(job, "history", None)
+        active_ids = {g.match_id for g in groups}
+        self._death_reports = {mid: value for mid, value in self._death_reports.items() if mid in active_ids}
+        # Thumbnails arrive after the catalog. Keep the current picture until its replacement is ready.
+        for group in groups:
+            for entry in group.clips:
+                old = self.entries.get(entry.clip_id)
+                if old and entry.thumbnail_path is None and (entry.path == old.path or old.favorite != entry.favorite):
+                    entry.thumbnail_path = old.thumbnail_path
         self.entries = {entry.clip_id: entry for group in groups for entry in group.clips}
         if self._private_entry and self.preview_window.parentWidget() is self:
             refreshed = self.entries.get(self.private_preview_clip_id)
             if refreshed is None or not refreshed.available:
                 self._close_private_preview()
                 self.preview_window.hide()
-            elif refreshed.path != self._private_entry.path:
+            elif self._needs_new_source(self.private_player, self._private_entry, refreshed):
                 self._open_private_preview(refreshed)
-            else:
+            elif refreshed.path == self._private_entry.path:
                 self._private_entry = refreshed
         self._populate_matches(selected_match)
 
@@ -3056,8 +3143,9 @@ class ReplayPanel(QWidget):
         selected = combo.currentData()
         total = sum(not entry.clip.superseded_by for entry in self.entries.values())
         favorites = sum(entry.favorite for entry in self.entries.values())
+        report = self._death_report(group)
         categories = {f"death:{group.match_id}:{key}": value
-                      for key, value in death_clip_categories(group, self.overview_history).items()}
+                      for key, value in death_clip_categories(group, self.overview_history, report).items()}
         rows = [("all", f"全部对局（{total} 段）"), ("favorites", f"收藏夹（{favorites} 段）")]
         if categories:
             rows.append(("heading", "本局阵亡来源"))
@@ -3096,20 +3184,81 @@ class ReplayPanel(QWidget):
                                         if groups else "还没有已保存片段。自动保存完成后会出现在这里；历史记录也会在重新打开后保留。")
         return None
 
+    def _death_report(self, group):
+        history = self.overview_history
+        if not group or not history:
+            return None
+        mid = group.match_id
+        if self.connected and self.current_match == mid and mid not in history.ended:
+            return None
+        full = next((e for e in group.clips if e.available and e.clip.kind == "full_match"), None)
+        if full is None or not any(e.available and e.clip.kind != "full_match" for e in group.clips):
+            return None
+        sampled = history.analyses.get(mid, {})
+        if sampled.get("players") and sampled.get("source_epoch") == full.clip.source_epoch:
+            return None
+        stamp = next((s for s in self._media_stamp if s[0] == str(full.path)), None)
+        scope = (self.directory, full.clip, stamp, history.events.get(mid), history.story_signals.get(mid),
+                 history.analyses.get(mid), history.attributions.get(mid))
+        saved_scope, report = self._death_reports.get(mid, (None, None))
+        if saved_scope != scope:
+            # Keep the selected opponent filter usable while corrections for the same recording load.
+            if not saved_scope or saved_scope[:3] != scope[:3]:
+                report = None
+            self._death_reports[mid] = (scope, report)
+            job = _ReadMatchups(group, history, scope)
+            job.signals.loaded.connect(self._matchups_loaded)
+            QThreadPool.globalInstance().start(job)
+        return report
+
+    def _matchups_loaded(self, mid, scope, report):
+        if self._closed or self._death_reports.get(mid, (None,))[0] is not scope or report is None:
+            return
+        self._death_reports[mid] = (scope, report)
+        if mid == self.matches.currentData():
+            if str(self.library_filter.currentData()).startswith("death:"):
+                self._show_match()
+            else:
+                groups = self._visible_groups()
+                self._sync_clip_filter(groups, next((g for g in groups if g.match_id == mid), None))
+
     def _sort_cards(self):
+        if self._sync_card_order():
+            self._layout_covers(reveal_selected=True)
+
+    def _sync_card_order(self):
         mode = self.sort_actions.checkedAction().data()
+        headings, counts = {}, Counter()
         for index in range(self.cards.count()):
             item = self.cards.item(index)
-            item.set_order(self.entries[item.data(Qt.ItemDataRole.UserRole)], mode)
-        self.cards.sortItems()
+            if isinstance(item, _ReplaySectionItem):
+                headings[item.kind] = item
+            else:
+                kind = item.set_order(self.entries[item.data(Qt.ItemDataRole.UserRole)], mode)
+                if kind:
+                    counts[kind] += 1
+        sections_changed = headings.keys() != counts.keys()
+        for kind in headings.keys() - counts.keys():
+            self.cards.takeItem(self.cards.row(headings[kind]))
+        for kind, count in counts.items():
+            heading = headings.get(kind)
+            if heading is None:
+                heading = _ReplaySectionItem(kind, self.cards)
+            heading.set_count(count)
+        order = [self.cards.item(i).sort_key for i in range(self.cards.count())]
+        if order != sorted(order):
+            self.cards.sortItems()
+        return sections_changed
 
     def _show_match(self, _index=None):
         previous = self.selected.clip_id if self.selected else None
         old_match = self._review_location[0]
         old_timeline = self.timeline
         self.cards.blockSignals(True)
-        self.cards.clear()
-        self._card_widgets = {}
+        rows = (self.cards.item(i) for i in range(self.cards.count()))
+        items = {item.data(Qt.ItemDataRole.UserRole): item for item in rows if not isinstance(item, _ReplaySectionItem)}
+        remaining = set(items)
+        initial_ids = set(items)
         groups = self._visible_groups()
         group = next((group for group in groups if group.match_id == self.matches.currentData()), None)
         filtered_ids = self._sync_clip_filter(groups, group)
@@ -3119,43 +3268,55 @@ class ReplayPanel(QWidget):
             self.photo_menu.addAction(f"{index:02d} · {_time(at)}", lambda checked=False, key=key: self._open_photo(key))
         self.photo_menu.menuAction().setVisible(bool(self.timeline.photos))
         candidates = []
-        if group:
-            favorites_only = self.library_filter.currentData() == "favorites"
-            for number, entry in enumerate(group.clips, 1):
-                if (favorites_only and not entry.favorite) or (filtered_ids is not None and entry.clip_id not in filtered_ids):
-                    continue
-                candidates.append(entry)
-                item = _ReplayListItem(number)
-                item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{number:02d}  {entry.title}\n{_time(entry.duration_ms)}")
+        favorites_only = self.library_filter.currentData() == "favorites"
+        compact, cover_w, _, item_size, _ = self._card_metrics()
+        for number, entry in enumerate(group.clips if group else (), 1):
+            if (favorites_only and not entry.favorite) or (filtered_ids is not None and entry.clip_id not in filtered_ids):
+                continue
+            candidates.append(entry)
+            item = items.get(entry.clip_id)
+            remaining.discard(entry.clip_id)
+            busy = entry.clip_id in self._favorite_pending
+            if item is None:
+                item = items[entry.clip_id] = _ReplayListItem(number)
                 item.setData(Qt.ItemDataRole.UserRole, entry.clip_id)
-                item.setToolTip(f"{entry.title}\n{entry.path}\n点击选择范围；▶ 本地播放，投放期间另开私密预览。")
-                compact, cover_w, _columns, item_size, _ = self._card_metrics()
                 item.setSizeHint(item_size)
                 self.cards.addItem(item)
                 card = _ReplayCard(entry, number, cover_width=cover_w)
-                if compact:
-                    card.set_compact(True)
+                card.set_compact(compact)
                 card.selected.connect(self._select_card)
                 card.double_clicked.connect(self._clip_double_clicked)
                 card.context_requested.connect(self._card_context_menu)
                 card.preview_clicked.connect(self._preview_card)
                 card.favorite_clicked.connect(self._favorite_clicked)
-                card.set_entry(entry, entry.clip_id in self._favorite_pending)
                 self.cards.setItemWidget(item, card)
                 self._card_widgets[entry.clip_id] = card
-        self._sort_cards()
+            else:
+                card = self._card_widgets[entry.clip_id]
+            if item.number != number or card._entry != entry or card._busy != busy:
+                item.number = number
+                card._caption_text = f"{number:02d}  {entry.title}"
+                card.setAccessibleName(entry.title)
+                card.preview.setAccessibleName("本地预览：" + entry.title)
+                card.set_entry(entry, busy)
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{number:02d}  {entry.title}\n{_time(entry.duration_ms)}")
+            item.setToolTip(f"{entry.title}\n{entry.path}\n点击选择范围；▶ 本地播放，投放期间另开私密预览。")
+        for clip_id in remaining:
+            item = items.pop(clip_id)
+            self._card_widgets.pop(clip_id)
+            self.cards.takeItem(self.cards.row(item))
+        sections_changed = self._sync_card_order()
         selected = next((entry for entry in candidates if entry.clip_id == previous), None)
         if selected is None and candidates:
             selected = next((entry for entry in candidates if entry.clip.kind == "full_match"), candidates[0])
         self.selected = selected
-        for index in range(self.cards.count()):
-            item = self.cards.item(index)
-            selected_here = bool(selected and item.data(Qt.ItemDataRole.UserRole) == selected.clip_id)
-            if selected_here:
-                self.cards.setCurrentItem(item)
-            self._card_widgets[item.data(Qt.ItemDataRole.UserRole)].set_selected(selected_here)
+        current = self.cards.currentItem()
+        if selected and (current is not items[selected.clip_id] or previous != selected.clip_id):
+            self.cards.setCurrentItem(items[selected.clip_id])
+        self._cards_selection_changed()
         self.cards.blockSignals(False)
-        self._layout_covers()
+        if sections_changed or initial_ids != items.keys():
+            self._layout_covers()
         if group is None or old_match != group.match_id:
             if old_match and self.showing_broadcast:
                 self.monitor_mode.setCurrentIndex(self.monitor_mode.findData("browse"))
@@ -3169,7 +3330,7 @@ class ReplayPanel(QWidget):
             position = self._review_location[1] + round((old_timeline.origin - self.timeline.origin) * 1000)
             position = min(max(0, position), self.timeline.duration_ms)
             refreshed = next((item for item in self.timeline.entries if item.clip_id == self.preview_clip_id), None)
-            if refreshed is None or refreshed.path != self._preview_entry.path:
+            if refreshed is None or self._needs_new_source(self.player, self._preview_entry, refreshed):
                 source = self.timeline.at(position) or self.timeline.full or selected
                 if self._load_preview(source, reset_cursor=False):
                     self._seek_local(position, respect_range=False)
@@ -3183,7 +3344,8 @@ class ReplayPanel(QWidget):
                 self._preview_entry = refreshed
                 self._seek_local(position, entry=source, respect_range=False)
             else:
-                self._preview_entry = refreshed
+                if self._preview_entry.path == refreshed.path:
+                    self._preview_entry = refreshed
                 self._remember_review_position(position)
         self._selection_text()
         self._update_axis()
@@ -3254,7 +3416,7 @@ class ReplayPanel(QWidget):
         return not self._export_dialogs
 
     def _select_card(self, clip_id, modifiers=Qt.KeyboardModifier.NoModifier):
-        if self._storage_busy:
+        if self._storage_busy or not clip_id:
             return
         for index in range(self.cards.count()):
             item = self.cards.item(index)
@@ -3286,7 +3448,7 @@ class ReplayPanel(QWidget):
 
     def _cards_context_menu(self, point):
         item = self.cards.itemAt(point)
-        if item:
+        if item and not isinstance(item, _ReplaySectionItem):
             self._card_context_menu(item.data(Qt.ItemDataRole.UserRole), self.cards.viewport().mapToGlobal(point))
 
     def _card_context_menu(self, clip_id, global_point):
@@ -3490,6 +3652,8 @@ class ReplayPanel(QWidget):
     def _thumbnail(self, token: int, clip_id: str, path: str):
         if self._closed or token != self._generation or clip_id not in self.entries:
             return
+        if self.entries[clip_id].thumbnail_path == Path(path):
+            return
         self.entries[clip_id].thumbnail_path = Path(path)
         if self._preview_entry and self._preview_entry.clip_id == clip_id:
             self.poster.set_cover(Path(path))
@@ -3509,8 +3673,6 @@ class ReplayPanel(QWidget):
         job = _FavoriteJob(token, self.directory, entry, self.favorites_dir, not entry.favorite)
         self._favorite_jobs[token] = job
         self._favorite_pending.add(clip_id)
-        self.favorite_status.setText("正在复制收藏片段…" if job.enabled else "正在移出收藏夹…")
-        self.favorite_status.show()
         if clip_id in self._card_widgets:
             self._card_widgets[clip_id].set_entry(entry, busy=True)
         job.signals.completed.connect(self._favorite_completed)
@@ -3522,9 +3684,6 @@ class ReplayPanel(QWidget):
         job = self._favorite_jobs.get(token)
         if self._closed or not job or job.directory != self.directory:
             return
-        self.favorite_status.setText("已收藏：副本已保存，自动缓存过期也会保留。" if job.enabled else
-                                    "已移出收藏夹，收藏目录中的视频文件仍保留。")
-        self.favorite_status.show()
         self._refresh_pending = True
 
     def _favorite_failed(self, token, message):

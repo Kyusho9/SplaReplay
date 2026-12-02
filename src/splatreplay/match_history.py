@@ -299,6 +299,8 @@ class HistoryScan:
         rows = original.get("events")
         if rows is None:
             rows = journal_encounters(records, zero)
+            # The room can enrich these journal detections from the full recording.
+            original = {**original, "journal_only_events": True}
         self.analyses[key] = {**original, "match_id": key, "source_epoch": epoch, "first_observed_at": zero,
                               "players": original.get("players", []),
                               "events": list(annotated_encounters(rows, zero, choices, records))}

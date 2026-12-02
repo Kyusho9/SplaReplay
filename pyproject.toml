@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "splatreplay"
-version = "0.1.0b1"
+version = "0.1.0b2"
 description = "简体中文《斯普拉遁 3》OBS 自动赛后回放助手"
 readme = "README.md"
 license = "MIT AND LicenseRef-Third-Party-Materials"

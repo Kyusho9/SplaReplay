@@ -9,7 +9,6 @@ from PySide6.QtGui import QBrush, QColor, QGradient, QLinearGradient, QPainter, 
 from PySide6.QtWidgets import QStyleOptionSlider, QToolTip
 
 from .replay_range_slider import ReplayRangeSlider
-from .platform_labels import PRIMARY_MODIFIER
 from .room_chrome import _prefers_reduced_motion
 from .ui_theme import CONTROL_RADIUS, theme_colors
 
@@ -90,11 +89,6 @@ class MatchTimelineSlider(ReplayRangeSlider):
         self.setFixedHeight(self._HEIGHT_BASE)
         self.setSingleStep(100)
         self.setPageStep(1000)
-        self.setToolTip("单击色块：选择片段；双击：放大片段所在区间；双击空白：还原全局。\n"
-                        "拖动下方播放位置或 I／O 边界；松手应用范围。\n"
-                        "Shift＋单击放大该处；Shift＋拖动在全局框选放大，在局部平移。\n"
-                        "放大后也可直接拖动刻度尺平移；播放时自动跟随。\n"
-                        f"中键设置／清除 I／O。{PRIMARY_MODIFIER}＋滚轮缩放。")
 
     @property
     def range_drag_active(self):
@@ -484,9 +478,11 @@ class MatchTimelineSlider(ReplayRangeSlider):
             span = self._clip_at(point) if point is not None else None
             if span is not None and span.entry.timeline_kind in ("trade", "death"):
                 detail = "一换一 · 击倒 1 人，自己也阵亡" if span.entry.timeline_kind == "trade" else "阵亡片段"
-                QToolTip.showText(event.globalPos(), detail + "\n" + self.toolTip(), self)
-                event.accept()
-                return True
+                QToolTip.showText(event.globalPos(), detail, self)
+            else:
+                QToolTip.hideText()
+            event.accept()
+            return True
         return super().event(event)
 
     def leaveEvent(self, event):

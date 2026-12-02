@@ -219,7 +219,7 @@ wheels = [
 
 [[package]]
 name = "splatreplay"
-version = "0.1.0b1"
+version = "0.1.0b2"
 source = { editable = "." }
 dependencies = [
     { name = "imageio-ffmpeg" },

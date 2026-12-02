@@ -10,6 +10,8 @@ from .settings_interface_colors import ArtworkControls
 from .ui_surfaces import BANNER_PADDING, menu_button, repolish, surface_styles, surface_tokens
 from .ui_theme import CARD_RADIUS, CONTROL_GAP, CONTROL_RADIUS, INNER_RADIUS, ROW_GAP, theme_colors, watch_theme
 
+SAVE_HINT = "“应用”会保存更改并留在此页。“保存”会保存并关闭窗口。"
+
 
 def capture_form(panel):
     values = []
@@ -82,7 +84,7 @@ class SettingsDialog(QDialog):
         heading = QLabel("设置")
         heading.setProperty("role", "heading")
         header.addWidget(heading)
-        self.status = QLabel("修改后保存生效；取消会放弃尚未保存的表单修改。")
+        self.status = QLabel(SAVE_HINT)
         self.status.setWordWrap(True)
         self.status.setProperty("role", "hint")
         header.addWidget(self.status)
@@ -133,7 +135,7 @@ class SettingsDialog(QDialog):
         actions.addWidget(self.wizard)
         self.reset = QPushButton("恢复默认")
         menu_button(self.reset)
-        self.reset.setToolTip("恢复偏好设置的默认值，保存后生效；保留 OBS 连接、保存位置和校准。")
+        self.reset.setToolTip("恢复偏好设置的默认值，点击应用或保存后生效。")
         reset_menu = QMenu(self.reset)
         self.reset_page_action = reset_menu.addAction("当前分类恢复默认", lambda: self.reset_defaults(current_page=True))
         reset_menu.addAction("恢复所有分类默认值…", self._confirm_all_defaults)
@@ -158,13 +160,16 @@ class SettingsDialog(QDialog):
         actions.addStretch(1)
         self.cancel = QPushButton("取消")
         self.cancel.clicked.connect(self._request_discard)
+        self.apply = QPushButton("应用")
+        self.apply.clicked.connect(lambda: self._save(close=False))
         self.save = QPushButton("保存")
         self.save.setProperty("role", "primary")
         self.save.setDefault(True)
         self.save.clicked.connect(self._save)
         actions.addWidget(self.cancel)
+        actions.addWidget(self.apply)
         actions.addWidget(self.save)
-        for button in (self.wizard, self.reset, self.stop_edit, self.cancel, self.save):
+        for button in (self.wizard, self.reset, self.stop_edit, self.cancel, self.apply, self.save):
             button.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         footer.addLayout(actions)
         layout.addLayout(footer)
@@ -243,7 +248,7 @@ class SettingsDialog(QDialog):
             self.owner.settings_nav.viewport().update()
 
     def _update_footer_layout(self):
-        threshold = 680 if self.stop_edit.isHidden() else 760
+        threshold = (680 if self.stop_edit.isHidden() else 760) + self.apply.sizeHint().width() + CONTROL_GAP
         in_meta = (self.width() or 960) < threshold
         if in_meta == self._description_in_meta:
             return
@@ -256,7 +261,7 @@ class SettingsDialog(QDialog):
             self._actions_layout.insertWidget(2, self.description_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
         order = ([self.description_toggle, self.wizard, self.reset] if in_meta
                  else [self.wizard, self.reset, self.description_toggle])
-        order.extend((self.stop_edit, self.cancel, self.save))
+        order.extend((self.stop_edit, self.cancel, self.apply, self.save))
         for first, second in zip(order, order[1:]):
             self.setTabOrder(first, second)
 
@@ -297,6 +302,7 @@ class SettingsDialog(QDialog):
 
     def _draft_changed(self, *_args):
         if self.snapshot is None:
+            self.apply.setEnabled(False)
             self.dirty_label.clear()
             self._sync_dirty_bar()
             return
@@ -304,6 +310,9 @@ class SettingsDialog(QDialog):
         changed = [widget for widget, value in self.snapshot if current.get(widget) != value
                    and widget is not self.owner.playback_options["loop_replays"]]
         self.dirty_label.setText("有未保存的更改" if changed else "")
+        self.apply.setEnabled(bool(changed) and self.save.isEnabled())
+        if changed and self.status.property("statusState") == "ok":
+            self._set_status(SAVE_HINT)
         self._sync_dirty_bar()
         for index in range(self.owner.settings_tabs.count()):
             page = self.owner.settings_tabs.widget(index)
@@ -364,7 +373,7 @@ class SettingsDialog(QDialog):
         owner.color_theme.setEnabled(owner.color_mode.currentData() == "fixed")
         owner._refresh_settings_visibility()
         self._draft_changed()
-        self._set_status("默认值已填入草稿，保存后生效；连接、保存位置和校准保持原样。"
+        self._set_status("默认值已填入草稿，点击应用或保存后生效。"
                          if any(defaults[widget] != value for widget, value in before if widget in targets)
                          else "此范围的偏好已是默认值。连接、保存位置和校准不参与重置。")
 
@@ -385,7 +394,7 @@ class SettingsDialog(QDialog):
     def _confirm_all_defaults(self):
         box = QMessageBox(self)
         box.setWindowTitle("恢复所有分类默认值")
-        box.setText("将可调整的偏好恢复为默认值，保存后才生效。")
+        box.setText("将可调整的偏好恢复为默认值，点击应用或保存后生效。")
         box.setInformativeText("保留 OBS 地址、密码保存偏好、场景、音源、存储路径、校准及安全验证。\n"
                                "OBS 缓存长度保持原值。不会删除录像或连接 OBS。")
         apply = box.addButton("恢复默认", QMessageBox.ButtonRole.AcceptRole)
@@ -440,6 +449,7 @@ class SettingsDialog(QDialog):
         running = self.owner.worker is not None and self.owner.worker.isRunning()
         busy = self.owner.password_panel.busy or self.owner.storage_panel.busy or self.owner.replay_panel.trash_busy
         self.save.setEnabled(not running and not busy and not self._saving)
+        self.apply.setEnabled(self.save.isEnabled() and self.snapshot is not None and bool(self.dirty_label.text()))
         self.cancel.setEnabled(not busy and not self._saving)
         self.wizard.setEnabled(not running and not busy and not self._saving)
         self.reset.setEnabled(not running and not busy and not self._saving)
@@ -454,9 +464,9 @@ class SettingsDialog(QDialog):
         elif busy or self._saving:
             self._set_status("正在完成设置操作，请稍候…")
         else:
-            self._set_status("修改后保存生效；取消会放弃尚未保存的表单修改。")
+            self._set_status(SAVE_HINT)
 
-    def _save(self):
+    def _save(self, *, close=True):
         if not self.save.isEnabled():
             return
         self._saving = True
@@ -464,8 +474,16 @@ class SettingsDialog(QDialog):
 
         def completed():
             self._saving = False
-            self.snapshot = None
-            self.accept()
+            if close:
+                self.snapshot = None
+                self.accept()
+            else:
+                self.snapshot = capture_form(self.panel)
+                self._reset_undo = []
+                self.undo_reset.hide()
+                self._draft_changed()
+                self.refresh_state()
+                self._set_status("设置已应用。", "ok")
 
         def failed(message):
             self._saving = False
@@ -473,7 +491,7 @@ class SettingsDialog(QDialog):
             self._set_status(message, "error")
             self._focus_error(message)
 
-        if not self.owner.save_config(continuation=completed, failure=failed):
+        if not self.owner.save_config(continuation=completed, failure=failed) and self._saving:
             failed(self.owner.reason.text())
 
     def _focus_error(self, message):
