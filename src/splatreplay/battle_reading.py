@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 from functools import lru_cache
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -362,54 +363,73 @@ def has_label(image, name):
 
 def opening_lineup(frames, roster):
     """Read both opening banner columns in HUD order; scoreboard rows may be sorted differently."""
+    opening = list(islice(
+        ((file, picture) for file, picture in frames
+         if has_label(cv2.resize(picture, (949, 534), interpolation=cv2.INTER_AREA), "rule")),
+        4,
+    ))
+    if not opening:
+        return {}
+
+    positions = {(team, slot): (x, y) for team, x in (("ally", 14), ("enemy", 721))
+                 for slot, y in enumerate((144, 218, 292, 366), 1)}
+    lineup = _read_opening_lineup(opening, roster, positions)
+    missing = {slot: point for slot, point in positions.items() if slot not in lineup}
+    if missing:
+        fallback = _read_opening_lineup(opening, roster, missing, grayscale=True)
+        # A duplicate name on the same team would make the existing slot ambiguous.
+        names = Counter((team, name_key(name)) for (team, _), (name, _) in {**lineup, **fallback}.items())
+        lineup.update({slot: entry for slot, entry in fallback.items() if names[slot[0], name_key(entry[0])] == 1})
+    return lineup
+
+
+def _read_opening_lineup(frames, roster, positions, *, grayscale=False):
     signs = {name_key(n): n for n in game_terms()["call_signs"]}
     team_names = {side: {name_key(p["name"]): p["name"] for p in roster
                          if p["team"] == side and p.get("name")} for side in ("ally", "enemy")}
-    unlisted_votes = [dict() for _ in range(8)]
-    votes = [{} for _ in range(8)]
-    seen = 0
+    unlisted_votes = {slot: {} for slot in positions}
+    votes = {slot: {} for slot in positions}
     for file, picture in frames:
-        if not has_label(cv2.resize(picture, (949, 534), interpolation=cv2.INTER_AREA), "rule"):
-            continue
         h, w = picture.shape[:2]
-        positions = [(x, y) for x in (14, 721) for y in (144, 218, 292, 366)]
-        found = [set() for _ in positions]
-        unlisted = [Counter() for _ in positions]
+        found = {slot: set() for slot in positions}
+        unlisted = {slot: Counter() for slot in positions}
         # Long names need the full banner width. Short names can be lost among colorful badges.
         for x1, x2, y1, y2 in ((17, 200, 17, 47), (32, 180, 18, 47), (40, 178, 22, 43)):
-            pending = [i for i in range(8) if not found[i]]
-            cards = [picture[round((positions[i][1]+y1)*h/534):round((positions[i][1]+y2)*h/534),
-                             round((positions[i][0]+x1)*w/949):round((positions[i][0]+x2)*w/949)]
-                     for i in pending]
-            for i, lines in zip(pending, panel_readings(cards)):
-                side = "ally" if i < 4 else "enemy"
+            pending = [slot for slot in positions if not found[slot]]
+            if not pending:
+                break
+            cards = [picture[round((y+y1)*h/534):round((y+y2)*h/534),
+                             round((x+x1)*w/949):round((x+x2)*w/949)]
+                     for x, y in (positions[slot] for slot in pending)]
+            if grayscale:
+                cards = [cv2.cvtColor(cv2.cvtColor(card, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+                         for card in cards]
+            for slot, lines in zip(pending, panel_readings(cards)):
+                side = slot[0]
                 allowed = team_names[side] or signs
                 for line in set(lines):
                     key = name_key(line)
                     if key in allowed:
-                        found[i].add(allowed[key])
+                        found[slot].add(allowed[key])
                     elif not team_names[side] and len(lines) == 1 and 1 <= len(line.strip()) <= 20:
-                        unlisted[i][line.strip()] += 1
-        for i, readings in enumerate(unlisted):
+                        unlisted[slot][line.strip()] += 1
+        for slot, readings in unlisted.items():
             for name, agreements in readings.items():
                 if agreements >= 2:
-                    unlisted_votes[i].setdefault(name, set()).add(file)
-        for tally, matches in zip(votes, found):
+                    unlisted_votes[slot].setdefault(name, set()).add(file)
+        for slot, matches in found.items():
             if len(matches) == 1:
-                tally.setdefault(matches.pop(), []).append(file)
-        seen += 1
-        if seen == 4:
-            break
+                votes[slot].setdefault(matches.pop(), []).append(file)
     result = {}
-    for i, tally in enumerate(votes):
+    for slot, tally in votes.items():
         if len(tally) == 1:
             name, files = next(iter(tally.items()))
             if len(set(files)) >= 2:
-                result[("ally" if i < 4 else "enemy", i % 4 + 1)] = (name, files[:2])
-        if not tally and len(unlisted_votes[i]) == 1:
-            name, files = next(iter(unlisted_votes[i].items()))
+                result[slot] = (name, files[:2])
+        if not tally and len(unlisted_votes[slot]) == 1:
+            name, files = next(iter(unlisted_votes[slot].items()))
             if len(files) >= 3:
-                result[("ally" if i < 4 else "enemy", i % 4 + 1)] = (name, sorted(files)[:3])
+                result[slot] = (name, sorted(files)[:3])
     return result
 
 
